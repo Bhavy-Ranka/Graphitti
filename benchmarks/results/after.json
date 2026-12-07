@@ -1,0 +1,209 @@
+{
+  "code_root": "current code",
+  "corpus": {
+    "pages": 5,
+    "words": 62609,
+    "crawl_timings": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Apple_Inc.",
+        "seconds": 21.5,
+        "words": 12301
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Microsoft",
+        "seconds": 16.8,
+        "words": 11362
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Nvidia",
+        "seconds": 16.68,
+        "words": 11030
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/SpaceX",
+        "seconds": 17.19,
+        "words": 11161
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Tesla,_Inc.",
+        "seconds": 17.13,
+        "words": 16755
+      }
+    ]
+  },
+  "extract": {
+    "sample": {
+      "words": 3000,
+      "seconds": 0.84,
+      "words_per_s": 3579.1,
+      "triples": 187,
+      "entities": 199,
+      "pronoun_entities": 1,
+      "triples_touching_pronoun_entities": 1,
+      "pct_triples_with_pronoun_entity": 0.53
+    },
+    "full": {
+      "pages": 5,
+      "words": 62609,
+      "seconds": 17.24,
+      "words_per_s": 3630.7,
+      "triples": 4120,
+      "entities": 3360,
+      "pronoun_entities": 2,
+      "triples_touching_pronoun_entities": 4,
+      "pct_triples_with_pronoun_entity": 0.1
+    }
+  },
+  "routing": {
+    "n": 40,
+    "accuracy": 0.65,
+    "per_intent_accuracy": {
+      "single_fact_lookup": 1.0,
+      "entity_centric": 0.5,
+      "multi_hop_relational": 0.333,
+      "comparison": 0.667,
+      "temporal_versioned": 0.6,
+      "broad_exploratory": 0.6,
+      "keyword_exact": 0.75
+    },
+    "strategies_reachable": [
+      "hybrid_fusion",
+      "sparse_bm25"
+    ],
+    "errors": [
+      {
+        "query": "Give me an overview of Nvidia",
+        "gold": "entity_centric",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "What do we know about Elon Musk?",
+        "gold": "entity_centric",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "Everything about the iPhone",
+        "gold": "entity_centric",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Who is the CEO of the company that makes the iPhone?",
+        "gold": "multi_hop_relational",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "What university did the founder of Microsoft attend?",
+        "gold": "multi_hop_relational",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "Who leads the company that builds the Falcon 9 rocket?",
+        "gold": "multi_hop_relational",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "Where was the founder of Tesla born?",
+        "gold": "multi_hop_relational",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "How does the iPhone stack up against Android phones?",
+        "gold": "comparison",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Which is larger, Apple or Nvidia?",
+        "gold": "comparison",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "What changed in Windows 11 vs Windows 10?",
+        "gold": "temporal_versioned",
+        "pred": "comparison"
+      },
+      {
+        "query": "What did Nvidia release in 2023?",
+        "gold": "temporal_versioned",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "What's interesting about the semiconductor industry?",
+        "gold": "broad_exploratory",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "What are the big themes in consumer electronics today?",
+        "gold": "broad_exploratory",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "Falcon 9 Block 5",
+        "gold": "keyword_exact",
+        "pred": "broad_exploratory"
+      }
+    ]
+  },
+  "retrieval": {
+    "n_questions": 34,
+    "graph": {
+      "triples": 4120,
+      "entities": 3360,
+      "pronoun_entities": 2,
+      "triples_touching_pronoun_entities": 4,
+      "pct_triples_with_pronoun_entity": 0.1
+    },
+    "chunks": 376,
+    "strategies": {
+      "dense_vector": {
+        "hit_at_5": 0.8824,
+        "mrr": 0.6735
+      },
+      "sparse_bm25": {
+        "hit_at_5": 0.9412,
+        "mrr": 0.7721
+      },
+      "graph_traversal": {
+        "hit_at_5": 0.1471,
+        "mrr": 0.1078
+      },
+      "graph_1hop": {
+        "hit_at_5": 0.1471,
+        "mrr": 0.1078
+      },
+      "entity_centric": {
+        "hit_at_5": 0.1176,
+        "mrr": 0.0956
+      },
+      "hybrid_fusion": {
+        "hit_at_5": 0.8824,
+        "mrr": 0.7917
+      },
+      "routed_end_to_end": {
+        "hit_at_5": 0.8824,
+        "mrr": 0.7917,
+        "avg_retries": 0,
+        "queries_with_retry": 0,
+        "terminated_reasons": {
+          "faithfulness_ok": 34
+        },
+        "final_strategies": {
+          "hybrid_fusion": 34
+        }
+      }
+    }
+  },
+  "latency": {
+    "n_samples": 170,
+    "orchestrator_build_ms": 86.6,
+    "rebuild_per_query": {
+      "p50_ms": 110.1,
+      "p95_ms": 136.0,
+      "mean_ms": 112.7
+    },
+    "cached_orchestrator": {
+      "p50_ms": 15.0,
+      "p95_ms": 22.9,
+      "mean_ms": 16.1
+    }
+  }
+}

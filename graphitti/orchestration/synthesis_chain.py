@@ -2,7 +2,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 
-from graphitti.config import GROQ_API_KEY, GROQ_MODEL, GROQ_TEMPERATURE
+from graphitti.config import GROQ_API_KEY, GROQ_MODEL, GROQ_TEMPERATURE, LLM_TIMEOUT_S
 
 SYNTHESIS_SYSTEM = """You answer a user's question using ONLY the numbered evidence items given.
 Rules:
@@ -22,7 +22,8 @@ _chain = None
 def _get_chain():
     global _chain
     if _chain is None:
-        llm = ChatGroq(model=GROQ_MODEL, api_key=GROQ_API_KEY, temperature=GROQ_TEMPERATURE)
+        llm = ChatGroq(model=GROQ_MODEL, api_key=GROQ_API_KEY, temperature=GROQ_TEMPERATURE,
+                       timeout=LLM_TIMEOUT_S, max_retries=1)
         _chain = _prompt | llm | StrOutputParser()
     return _chain
 

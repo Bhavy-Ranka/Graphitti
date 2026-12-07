@@ -1,0 +1,41 @@
+[
+  {"q": "Who is the CEO of Apple?", "a": ["Tim Cook"]},
+  {"q": "Where is Apple headquartered?", "a": ["Cupertino"]},
+  {"q": "Who co-founded Apple with Steve Jobs?", "a": ["Steve Wozniak", "Ronald Wayne"]},
+  {"q": "In what year was Apple founded?", "a": ["1976"]},
+  {"q": "What is the name of Apple's headquarters campus?", "a": ["Apple Park"]},
+  {"q": "Which company did Apple acquire that brought Steve Jobs back?", "a": ["NeXT"]},
+  {"q": "Which Apple computer was introduced in 1984?", "a": ["Macintosh"]},
+
+  {"q": "Who founded Microsoft?", "a": ["Bill Gates", "Paul Allen"]},
+  {"q": "Who is the CEO of Microsoft?", "a": ["Satya Nadella"]},
+  {"q": "Where is Microsoft headquartered?", "a": ["Redmond"]},
+  {"q": "In which city was Microsoft founded?", "a": ["Albuquerque"]},
+  {"q": "Which video game company did Microsoft acquire?", "a": ["Activision Blizzard"]},
+  {"q": "Who succeeded Bill Gates as CEO of Microsoft?", "a": ["Steve Ballmer"]},
+  {"q": "What is Microsoft's cloud computing platform called?", "a": ["Azure"]},
+
+  {"q": "Who is the CEO of Nvidia?", "a": ["Jensen Huang"]},
+  {"q": "Where is Nvidia headquartered?", "a": ["Santa Clara"]},
+  {"q": "When was Nvidia founded?", "a": ["1993"]},
+  {"q": "Who co-founded Nvidia with Jensen Huang?", "a": ["Chris Malachowsky", "Curtis Priem"]},
+  {"q": "What is Nvidia's parallel computing platform?", "a": ["CUDA"]},
+  {"q": "Which networking company did Nvidia acquire?", "a": ["Mellanox"]},
+  {"q": "At which restaurant was Nvidia founded?", "a": ["Denny's"]},
+
+  {"q": "Who founded SpaceX?", "a": ["Elon Musk"]},
+  {"q": "Who is the president of SpaceX?", "a": ["Gwynne Shotwell"]},
+  {"q": "Where is SpaceX headquartered?", "a": ["Starbase", "Hawthorne"]},
+  {"q": "What is SpaceX's satellite internet constellation?", "a": ["Starlink"]},
+  {"q": "What engine powers the Falcon 9?", "a": ["Merlin"]},
+
+  {"q": "Who founded Tesla?", "a": ["Martin Eberhard", "Marc Tarpenning"]},
+  {"q": "Where is Tesla headquartered?", "a": ["Austin"]},
+  {"q": "When was Tesla founded?", "a": ["2003"]},
+  {"q": "Which solar company did Tesla acquire?", "a": ["SolarCity"]},
+  {"q": "What was Tesla's first car?", "a": ["Roadster"]},
+  {"q": "Who is the CEO of Tesla?", "a": ["Elon Musk"]},
+
+  {"q": "Who is the CEO of the company that acquired Mellanox?", "a": ["Jensen Huang"]},
+  {"q": "Where is the company that acquired LinkedIn headquartered?", "a": ["Redmond"]}
+]

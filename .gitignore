@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Secrets / local config
+.env
+
+# Runtime data
+data/
+routing_log.jsonl
+
+# Benchmark caches (crawled pages)
+benchmarks/.cache/

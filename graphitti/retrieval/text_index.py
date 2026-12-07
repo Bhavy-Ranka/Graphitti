@@ -15,6 +15,8 @@ class TextChunkStore:
             chunks = semantic_chunk(text)
             for i, chunk in enumerate(chunks):
                 cid = f"{page['url']}#chunk{i}"
+                if cid in self.meta:  # same URL ingested again: don't index it twice
+                    continue
                 self.ids.append(cid)
                 self.texts.append(chunk)
                 self.meta[cid] = {"url": page["url"], "title": page.get("title", ""), "chunk_index": i}

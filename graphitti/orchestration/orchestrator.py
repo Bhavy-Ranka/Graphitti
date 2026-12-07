@@ -1,16 +1,25 @@
 from __future__ import annotations
 
+import re
 import time
 from typing import Any, Optional, TypedDict
 
 from langgraph.graph import END, StateGraph
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 from graphitti.config import ORCHESTRATOR_LATENCY_CEILING_S, ORCHESTRATOR_MAX_RETRIES, RETRIEVAL_TOP_K
 from graphitti.graph.store import GraphStore
 from graphitti.orchestration.synthesis_chain import synthesize_answer # type: ignore
-from graphitti.retrieval.base import build_strategy_registry
+from graphitti.retrieval.base import build_strategy_registry, reciprocal_rank_fusion
 from graphitti.retrieval.text_index import TextChunkStore
 from graphitti.routing.query_router import QueryRouter
+
+_WORD_RE = re.compile(r"\w+")
+_CITATION_RE = re.compile(r"\[\d+(?:\s*,\s*\d+)*\]")
+
+
+def _content_words(text: str) -> list[str]:
+    return [w for w in _WORD_RE.findall(text.lower()) if w not in ENGLISH_STOP_WORDS]
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -38,8 +47,12 @@ class Orchestrator:
         self.text_store = text_store
         self.graph_store = graph_store
         self.router = router or QueryRouter()
+        # Expensive to build (BM25 index, TF-IDF / embeddings, compiled LangGraph).
+        # The API now builds one Orchestrator per ingest and reuses it for every
+        # query, instead of creating a new one per request.
         self.strategies = build_strategy_registry(text_store, graph_store)
         self.max_retries = max_retries
+        self._chunk_lookup = dict(zip(text_store.ids, text_store.texts))
         self._graph = self._build_graph()
 
 
@@ -52,20 +65,37 @@ class Orchestrator:
         strategy = self.strategies.get(state["strategy_used"], self.strategies["hybrid_fusion"])
         routing = state.get("routing")
         query_for_retrieval = routing["rephrased_query"] if routing else state["query"]
-        ids, latency_ms = strategy.timed_retrieve(query_for_retrieval, RETRIEVAL_TOP_K)
-        evidence = self._resolve_evidence(ids)
+        t0 = time.time()
+        sub_queries = [s["sub_query"] for s in (routing or {}).get("sub_queries") or [] if s.get("sub_query")]
+        if len(sub_queries) > 1:
+            # Multi-hop: retrieve for the full query and each decomposed sub-query,
+            # then fuse with RRF. Before this, the decomposition was computed
+            # (one extra LLM call) and then ignored.
+            ranked_lists = [strategy.retrieve(q, RETRIEVAL_TOP_K) for q in [query_for_retrieval, *sub_queries]]
+            ids = reciprocal_rank_fusion(ranked_lists, RETRIEVAL_TOP_K)
+        else:
+            ids = strategy.retrieve(query_for_retrieval, RETRIEVAL_TOP_K)
+        latency_ms = (time.time() - t0) * 1000
+        evidence = self._resolve_evidence(ids, query_for_retrieval)
         _log(state, strategy.name, f"retrieved {len(ids)} items in {latency_ms:.1f}ms")
         return {"retrieved_ids": ids, "evidence": evidence}
 
-    def _resolve_evidence(self, ids: list[str]) -> list[dict]:
+    def _resolve_evidence(self, ids: list[str], query: str = "") -> list[dict]:
         evidence = []
-        chunk_lookup = dict(zip(self.text_store.ids, self.text_store.texts))
+        chunk_lookup = self._chunk_lookup
+        q_words = set(_content_words(query))
         for cid in ids:
             if cid in chunk_lookup:
                 meta = self.text_store.meta.get(cid, {})
                 evidence.append({"id": cid, "text": chunk_lookup[cid], "source_url": meta.get("url", "")})
             else:
-                neighbors = self.graph_store.neighbors(cid)
+                neighbors = self.graph_store.neighbors(cid)  # sorted by confidence
+                if q_words:
+                    # Pick the edges that relate to the question. For "Who is the
+                    # CEO of Apple?" the `ceo` edge should win over Apple's 100+
+                    # other edges. This is a stable sort, so confidence still breaks ties.
+                    neighbors = sorted(neighbors, key=lambda n: -len(
+                        q_words & set(_content_words(f"{n['predicate'].replace('_', ' ')} {n['neighbor']}"))))
                 lines = [
                     f"{cid} {n['predicate']} {n['neighbor']}" if n["direction"] == "out"
                     else f"{n['neighbor']} {n['predicate']} {cid}"
@@ -87,8 +117,11 @@ class Orchestrator:
         if not evidence:
             _log(state, "FaithfulnessAgent", "grounding_overlap=0.0")
             return {"faithfulness": 0.0}
-        evidence_words = set(" ".join(e["text"] for e in evidence).lower().split())
-        answer_words = set((state.get("answer") or "").lower().split())
+        # Count only content words, ignoring punctuation and citation markers.
+        # With raw `split()`, stopwords alone ("the", "is", "of") could push
+        # almost any answer past the 0.3 threshold.
+        evidence_words = set(_content_words(" ".join(e["text"] for e in evidence)))
+        answer_words = set(_content_words(_CITATION_RE.sub(" ", state.get("answer") or "")))
         overlap = len(answer_words & evidence_words) / max(len(answer_words), 1)
         faithfulness = round(overlap, 3)
         _log(state, "FaithfulnessAgent", f"grounding_overlap={faithfulness}")
@@ -116,6 +149,11 @@ class Orchestrator:
             return {"terminated_reason": "latency_ceiling_reached"}
         if (state.get("faithfulness") or 0.0) >= 0.3:
             return {"terminated_reason": "faithfulness_ok"}
+        if state.get("strategy_used") == "hybrid_fusion":
+            # A retry only switches to hybrid_fusion. If that is already the
+            # strategy, the retry repeats the same retrieval and synthesis (an
+            # extra LLM call) and gets the same result.
+            return {"terminated_reason": "no_alternative_strategy"}
         if state.get("retries", 0) >= self.max_retries:
             return {"terminated_reason": "max_retries_exhausted"}
         return {"terminated_reason": None}

@@ -32,11 +32,15 @@ class DenseVectorStrategy(RetrievalStrategy):
                 log.info(f"sentence-transformers unavailable ({e}); falling back to TF-IDF")
 
         self._vectorizer = TfidfVectorizer(stop_words="english")
-        corpus = store.texts or [""]
-        self._doc_vectors = self._vectorizer.fit_transform(corpus)
+        try:
+            self._doc_vectors = self._vectorizer.fit_transform(store.texts or [""])
+        except ValueError:
+            # Empty index (fresh start, or after /reset): TF-IDF can't fit an
+            # empty vocabulary. Retrieval returns nothing until the next ingest.
+            self._vectorizer = None
 
     def retrieve(self, query: str, top_k: int = 5) -> list[str]:
-        if not self.store.ids:
+        if not self.store.ids or (self.backend == "tfidf" and self._vectorizer is None):
             return []
 
         if self.backend == "sentence-transformers":

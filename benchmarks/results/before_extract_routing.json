@@ -1,0 +1,171 @@
+{
+  "code_root": "original code (747ca14) + 1-line import fix",
+  "corpus": {
+    "pages": 5,
+    "words": 62559,
+    "crawl_timings": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Apple_Inc.",
+        "seconds": 21.2,
+        "words": 12292
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Microsoft",
+        "seconds": 20.06,
+        "words": 11372
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Nvidia",
+        "seconds": 17.53,
+        "words": 11017
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/SpaceX",
+        "seconds": 17.84,
+        "words": 11120
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Tesla,_Inc.",
+        "seconds": 17.1,
+        "words": 16758
+      }
+    ]
+  },
+  "extract": {
+    "sample": {
+      "words": 3000,
+      "seconds": 84.84,
+      "words_per_s": 35.4,
+      "triples": 224,
+      "entities": 252,
+      "pronoun_entities": 1,
+      "triples_touching_pronoun_entities": 1,
+      "pct_triples_with_pronoun_entity": 0.45
+    }
+  },
+  "routing": {
+    "n": 40,
+    "accuracy": 0.475,
+    "per_intent_accuracy": {
+      "single_fact_lookup": 0.375,
+      "entity_centric": 0.0,
+      "multi_hop_relational": 0.333,
+      "comparison": 0.667,
+      "temporal_versioned": 0.6,
+      "broad_exploratory": 0.8,
+      "keyword_exact": 0.75
+    },
+    "strategies_reachable": [
+      "graph_1hop",
+      "graph_traversal",
+      "hybrid_fusion"
+    ],
+    "errors": [
+      {
+        "query": "Who founded Nvidia?",
+        "gold": "single_fact_lookup",
+        "pred": "keyword_exact"
+      },
+      {
+        "query": "Which city is SpaceX based in?",
+        "gold": "single_fact_lookup",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "How many employees does Microsoft have?",
+        "gold": "single_fact_lookup",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Who designed the first Apple computer?",
+        "gold": "single_fact_lookup",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "What year did Nvidia go public?",
+        "gold": "single_fact_lookup",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Tell me about Tim Cook",
+        "gold": "entity_centric",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Describe SpaceX",
+        "gold": "entity_centric",
+        "pred": "keyword_exact"
+      },
+      {
+        "query": "Give me an overview of Nvidia",
+        "gold": "entity_centric",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "What do we know about Elon Musk?",
+        "gold": "entity_centric",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Everything about the iPhone",
+        "gold": "entity_centric",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Summarize Microsoft",
+        "gold": "entity_centric",
+        "pred": "keyword_exact"
+      },
+      {
+        "query": "Who is the CEO of the company that makes the iPhone?",
+        "gold": "multi_hop_relational",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "What university did the founder of Microsoft attend?",
+        "gold": "multi_hop_relational",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Who leads the company that builds the Falcon 9 rocket?",
+        "gold": "multi_hop_relational",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Where was the founder of Tesla born?",
+        "gold": "multi_hop_relational",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "How does the iPhone stack up against Android phones?",
+        "gold": "comparison",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "Which is larger, Apple or Nvidia?",
+        "gold": "comparison",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "What changed in Windows 11 vs Windows 10?",
+        "gold": "temporal_versioned",
+        "pred": "comparison"
+      },
+      {
+        "query": "What did Nvidia release in 2023?",
+        "gold": "temporal_versioned",
+        "pred": "broad_exploratory"
+      },
+      {
+        "query": "What are the big themes in consumer electronics today?",
+        "gold": "broad_exploratory",
+        "pred": "single_fact_lookup"
+      },
+      {
+        "query": "Falcon 9 Block 5",
+        "gold": "keyword_exact",
+        "pred": "broad_exploratory"
+      }
+    ]
+  }
+}

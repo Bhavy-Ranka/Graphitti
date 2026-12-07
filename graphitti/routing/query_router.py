@@ -3,6 +3,7 @@ import os
 import re
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from graphitti.config import GROQ_API_KEY, ROUTING_LOG_PATH
@@ -18,33 +19,52 @@ INTENTS = [
     "keyword_exact",
 ]
 
+# Chosen from benchmarks/run_benchmarks.py on a 5-article Wikipedia corpus.
+# Graph-only strategies reached 12% answer hit@5, against 88-94% for text
+# retrieval, because the rule-based NLTK graph is noisy on real prose. So
+# entity-style questions use hybrid_fusion (text + graph) instead of graph-only
+# retrieval. Revisit this map if extraction quality improves.
 STRATEGY_MAP = {
-    "single_fact_lookup": "graph_1hop",
-    "entity_centric": "entity_centric",
-    "multi_hop_relational": "graph_traversal",
+    "single_fact_lookup": "hybrid_fusion",
+    "entity_centric": "hybrid_fusion",
+    "multi_hop_relational": "hybrid_fusion",
     "comparison": "hybrid_fusion",
-    "temporal_versioned": "graph_traversal",
+    "temporal_versioned": "hybrid_fusion",
     "broad_exploratory": "dense_vector",
     "keyword_exact": "sparse_bm25",
 }
 
-_COMPARISON_RE = re.compile(r"\b(vs\.?|versus|compare|difference between)\b", re.I)
+_LLM_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="router-llm")
+
+_COMPARISON_RE =re.compile(r"\b(vs\.?|versus|compare|difference between)\b", re.I)
 _TEMPORAL_RE = re.compile(r"\b(v\d+|version|changelog|since|as of|latest|history of)\b", re.I)
 _MULTIHOP_RE = re.compile(r"\bwho (founded|acquired|created) the .* that\b|.* that (acquired|founded|owns)", re.I)
-_SINGLE_FACT_RE = re.compile(r"^(who|what|when|where) (is|was|are)\b", re.I)
+# Any wh-question. The old pattern needed "is/was/are" right after the wh-word,
+# so "Who founded Apple?" (3 words) fell through to keyword_exact.
+_SINGLE_FACT_RE = re.compile(r"^\s*(who|what|when|where|which|how many|how much)\b", re.I)
+_ENTITY_CENTRIC_RE = re.compile(r"^\s*(tell me (all |everything )?about|describe|overview of|summari[sz]e)\b", re.I)
 
 
 def _heuristic_classify(query: str) -> dict:
+    """Keyword fallback used when no LLM is configured or the call fails.
+
+    Every intent can be reached. Before, keyword_exact (0.5) sat below the 0.55
+    confidence floor, so sparse_bm25 was never chosen, and entity_centric had
+    no rule at all. "No pattern matched" stays below the floor on purpose, so
+    it still falls back to hybrid_fusion.
+    """
     if _COMPARISON_RE.search(query):
         return {"intent": "comparison", "confidence": 0.6, "reasoning": "heuristic: comparison keyword"}
     if _MULTIHOP_RE.search(query):
         return {"intent": "multi_hop_relational", "confidence": 0.6, "reasoning": "heuristic: nested clause"}
+    if _ENTITY_CENTRIC_RE.search(query):
+        return {"intent": "entity_centric", "confidence": 0.6, "reasoning": "heuristic: 'tell me about' pattern"}
     if _TEMPORAL_RE.search(query):
         return {"intent": "temporal_versioned", "confidence": 0.55, "reasoning": "heuristic: version/time keyword"}
     if _SINGLE_FACT_RE.search(query):
-        return {"intent": "single_fact_lookup", "confidence": 0.55, "reasoning": "heuristic: wh-question pattern"}
+        return {"intent": "single_fact_lookup", "confidence": 0.6, "reasoning": "heuristic: wh-question pattern"}
     if len(query.split()) <= 3:
-        return {"intent": "keyword_exact", "confidence": 0.5, "reasoning": "heuristic: short query"}
+        return {"intent": "keyword_exact", "confidence": 0.6, "reasoning": "heuristic: short query"}
     return {"intent": "broad_exploratory", "confidence": 0.4, "reasoning": "heuristic: no pattern matched"}
 
 
@@ -58,7 +78,10 @@ def classify_intent(query: str, conversation_context: str = "") -> dict:
             data["intent"], data["confidence"] = "broad_exploratory", 0.3
         return data
     except Exception as e:
-        return {"intent": "broad_exploratory", "confidence": 0.0, "reasoning": f"classification_failed: {e}"}
+        # If the LLM is down, use the keyword classifier rather than a blind "broad_exploratory".
+        result = _heuristic_classify(query)
+        result["reasoning"] += f" (llm classification failed: {type(e).__name__})"
+        return result
 
 
 def rephrase_query(query: str, conversation_context: str = "") -> str:
@@ -107,12 +130,18 @@ class QueryRouter:
         t0 = time.time()
         request_id = str(uuid.uuid4())
 
-        intent_result = classify_intent(query, conversation_context)
+        # Classify and rephrase don't depend on each other, so run the two LLM
+        # calls at the same time. Routing latency drops from two round-trips to one.
+        if GROQ_API_KEY:
+            intent_future = _LLM_POOL.submit(classify_intent, query, conversation_context)
+            rephrase_future = _LLM_POOL.submit(rephrase_query, query, conversation_context)
+            intent_result, rephrased = intent_future.result(), rephrase_future.result()
+        else:
+            intent_result = classify_intent(query, conversation_context)
+            rephrased = rephrase_query(query, conversation_context)
         intent = intent_result["intent"]
         confidence = intent_result.get("confidence", 0.0)
         reasoning = intent_result.get("reasoning", "")
-
-        rephrased = rephrase_query(query, conversation_context)
 
         sub_queries = None
         if intent == "multi_hop_relational":

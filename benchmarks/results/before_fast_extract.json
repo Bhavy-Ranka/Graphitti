@@ -1,0 +1,57 @@
+{
+  "code_root": "original code + cached NE chunker only (output verified identical; used to produce baseline triples)",
+  "corpus": {
+    "pages": 5,
+    "words": 62559,
+    "crawl_timings": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Apple_Inc.",
+        "seconds": 20.11,
+        "words": 12292
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Microsoft",
+        "seconds": 16.52,
+        "words": 11372
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Nvidia",
+        "seconds": 17.67,
+        "words": 11017
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/SpaceX",
+        "seconds": 17.9,
+        "words": 11120
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Tesla,_Inc.",
+        "seconds": 20.1,
+        "words": 16758
+      }
+    ]
+  },
+  "extract": {
+    "sample": {
+      "words": 3000,
+      "seconds": 0.71,
+      "words_per_s": 4239.8,
+      "triples": 224,
+      "entities": 252,
+      "pronoun_entities": 1,
+      "triples_touching_pronoun_entities": 1,
+      "pct_triples_with_pronoun_entity": 0.45
+    },
+    "full": {
+      "pages": 5,
+      "words": 62559,
+      "seconds": 20.43,
+      "words_per_s": 3062.6,
+      "triples": 4253,
+      "entities": 3916,
+      "pronoun_entities": 5,
+      "triples_touching_pronoun_entities": 15,
+      "pct_triples_with_pronoun_entity": 0.35
+    }
+  }
+}

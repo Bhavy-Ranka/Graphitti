@@ -5,6 +5,9 @@ NEO4J_PASSWORD=
 GROQ_API_KEY= 
 GROQ_MODEL=openai/gpt-oss-120b
 GROQ_TEMPERATURE=0.1
+# optional: a smaller/faster model for routing (classify/rephrase/decompose); defaults to GROQ_MODEL
+GROQ_ROUTER_MODEL=
+LLM_TIMEOUT_S=15
 
 MAX_DEPTH=2
 MAX_PAGES=20
@@ -17,3 +20,6 @@ GRAPH_MAX_HOPS=2
 
 ORCHESTRATOR_LATENCY_CEILING_S=20
 ORCHESTRATOR_MAX_RETRIES=2
+
+ROUTING_LOG_PATH=routing_log.jsonl
+GRAPHITTI_DATA_DIR=data

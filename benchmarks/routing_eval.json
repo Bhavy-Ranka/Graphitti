@@ -1,0 +1,48 @@
+[
+  {"query": "Who is the CEO of Apple?", "intent": "single_fact_lookup"},
+  {"query": "Where is Microsoft headquartered?", "intent": "single_fact_lookup"},
+  {"query": "When was Tesla founded?", "intent": "single_fact_lookup"},
+  {"query": "Who founded Nvidia?", "intent": "single_fact_lookup"},
+  {"query": "Which city is SpaceX based in?", "intent": "single_fact_lookup"},
+  {"query": "How many employees does Microsoft have?", "intent": "single_fact_lookup"},
+  {"query": "Who designed the first Apple computer?", "intent": "single_fact_lookup"},
+  {"query": "What year did Nvidia go public?", "intent": "single_fact_lookup"},
+
+  {"query": "Tell me about Tim Cook", "intent": "entity_centric"},
+  {"query": "Describe SpaceX", "intent": "entity_centric"},
+  {"query": "Give me an overview of Nvidia", "intent": "entity_centric"},
+  {"query": "What do we know about Elon Musk?", "intent": "entity_centric"},
+  {"query": "Everything about the iPhone", "intent": "entity_centric"},
+  {"query": "Summarize Microsoft", "intent": "entity_centric"},
+
+  {"query": "Who founded the company that acquired Beats Electronics?", "intent": "multi_hop_relational"},
+  {"query": "Who is the CEO of the company that makes the iPhone?", "intent": "multi_hop_relational"},
+  {"query": "Where is the company that acquired LinkedIn headquartered?", "intent": "multi_hop_relational"},
+  {"query": "What university did the founder of Microsoft attend?", "intent": "multi_hop_relational"},
+  {"query": "Who leads the company that builds the Falcon 9 rocket?", "intent": "multi_hop_relational"},
+  {"query": "Where was the founder of Tesla born?", "intent": "multi_hop_relational"},
+
+  {"query": "Apple vs Microsoft", "intent": "comparison"},
+  {"query": "Compare Tesla and SpaceX", "intent": "comparison"},
+  {"query": "What is the difference between Nvidia and AMD?", "intent": "comparison"},
+  {"query": "How does the iPhone stack up against Android phones?", "intent": "comparison"},
+  {"query": "Microsoft versus Google in cloud computing", "intent": "comparison"},
+  {"query": "Which is larger, Apple or Nvidia?", "intent": "comparison"},
+
+  {"query": "What changed in Windows 11 vs Windows 10?", "intent": "temporal_versioned"},
+  {"query": "How has Apple's revenue changed since 2010?", "intent": "temporal_versioned"},
+  {"query": "What is the latest version of macOS?", "intent": "temporal_versioned"},
+  {"query": "History of Tesla's Model S", "intent": "temporal_versioned"},
+  {"query": "What did Nvidia release in 2023?", "intent": "temporal_versioned"},
+
+  {"query": "What's interesting about the semiconductor industry?", "intent": "broad_exploratory"},
+  {"query": "Trends in electric vehicles and batteries", "intent": "broad_exploratory"},
+  {"query": "Why are big tech companies investing so heavily in AI?", "intent": "broad_exploratory"},
+  {"query": "What are the big themes in consumer electronics today?", "intent": "broad_exploratory"},
+  {"query": "How does the smartphone ecosystem work?", "intent": "broad_exploratory"},
+
+  {"query": "M1 Max", "intent": "keyword_exact"},
+  {"query": "CUDA", "intent": "keyword_exact"},
+  {"query": "Falcon 9 Block 5", "intent": "keyword_exact"},
+  {"query": "\"Think different\"", "intent": "keyword_exact"}
+]

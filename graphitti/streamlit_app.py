@@ -51,10 +51,19 @@ def call_query(query: str):
     return resp.json()
 
 
-def fetch_graph():
-    resp = requests.get(f"{backend_url()}/graph", timeout=30)
+@st.cache_data(ttl=30, show_spinner=False)
+def _fetch_graph_cached(base_url: str, nonce: str):
+    resp = requests.get(f"{base_url}/graph", timeout=30)
     resp.raise_for_status()
     return resp.json()
+
+
+def fetch_graph():
+    # Streamlit reruns the whole script on every widget interaction, and each run
+    # fetched the full graph up to twice. The cache key includes graph_nonce,
+    # which changes on ingest, reset and refresh, so a fresh fetch happens only
+    # when the graph can actually have changed.
+    return _fetch_graph_cached(backend_url(), st.session_state.graph_nonce)
 
 
 with st.sidebar:

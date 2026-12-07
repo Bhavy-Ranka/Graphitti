@@ -2,7 +2,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 
-from graphitti.config import GROQ_API_KEY, GROQ_MODEL, GROQ_TEMPERATURE
+from graphitti.config import GROQ_API_KEY, GROQ_ROUTER_MODEL, GROQ_TEMPERATURE, LLM_TIMEOUT_S
 from graphitti.routing.schemas import DecomposedQuery, IntentClassification
 
 CLASSIFY_SYSTEM = """Classify the user's query into exactly one intent from this list:
@@ -28,7 +28,10 @@ _HUMAN_WITH_CONTEXT = "{payload}"
 
 
 def _llm():
-    return ChatGroq(model=GROQ_MODEL, api_key=GROQ_API_KEY, temperature=GROQ_TEMPERATURE)
+    # Explicit timeout and retry cap: without them, one slow call could block a
+    # request well past ORCHESTRATOR_LATENCY_CEILING_S.
+    return ChatGroq(model=GROQ_ROUTER_MODEL, api_key=GROQ_API_KEY, temperature=GROQ_TEMPERATURE,
+                    timeout=LLM_TIMEOUT_S, max_retries=1)
 
 
 def _payload(query: str, conversation_context: str = "") -> str:

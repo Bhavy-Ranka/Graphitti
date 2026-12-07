@@ -16,6 +16,15 @@ class RetrievalStrategy(ABC):
         return results, latency_ms
 
 
+def reciprocal_rank_fusion(ranked_lists: list[list[str]], top_k: int, k_rrf: int = 60) -> list[str]:
+    scores: dict[str, float] = {}
+    for ranked_ids in ranked_lists:
+        for rank, doc_id in enumerate(ranked_ids):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k_rrf + rank + 1)
+    ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    return [doc_id for doc_id, _ in ranked[:top_k]]
+
+
 class HybridFusionStrategy(RetrievalStrategy):
     name = "hybrid_fusion"
 
@@ -24,13 +33,8 @@ class HybridFusionStrategy(RetrievalStrategy):
         self.k_rrf = k_rrf
 
     def retrieve(self, query, top_k=5):
-        scores = {}
-        for strategy in self.strategies:
-            ranked_ids, _ = strategy.timed_retrieve(query, top_k)
-            for rank, doc_id in enumerate(ranked_ids):
-                scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (self.k_rrf + rank + 1)
-        ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)
-        return [doc_id for doc_id, _ in ranked[:top_k]]
+        ranked_lists = [s.retrieve(query, top_k) for s in self.strategies]
+        return reciprocal_rank_fusion(ranked_lists, top_k, self.k_rrf)
 
 
 def build_strategy_registry(text_store, graph_store, max_hops: int = 2) -> dict:
@@ -52,7 +56,11 @@ def build_strategy_registry(text_store, graph_store, max_hops: int = 2) -> dict:
         "graph_1hop": graph_1hop,
         "entity_centric": entity,
     }
-    strategies["hybrid_fusion"] = HybridFusionStrategy(list(strategies.values()))
+    # Fuse one list per kind of signal: dense, sparse and graph. graph_1hop and
+    # entity_centric start from the same matched entities as graph_traversal,
+    # so including all three counted the graph three times in RRF. On the
+    # benchmark that took hybrid hit@5 from 88% down to 68%.
+    strategies["hybrid_fusion"] = HybridFusionStrategy([dense, bm25, graph_trav])
     return strategies
 
 

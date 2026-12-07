@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections import deque
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
 
@@ -7,7 +8,6 @@ from playwright.async_api import async_playwright
 
 from graphitti.config import MAX_DEPTH, MAX_PAGES, REQUEST_TIMEOUT_MS
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("crawler")
 
 
@@ -24,10 +24,17 @@ _NON_ARTICLE_PREFIXES = (
 )
 
 
+_NON_ARTICLE_QUERY_KEYS = ("action=", "oldid=", "diff=", "printable=", "veaction=")
+
+
 def _is_non_article_wiki_page(url: str) -> bool:
-    path = urlparse(url).path
-    segment = path.rsplit("/", 1)[-1]
+    parsed = urlparse(url)
+    segment = parsed.path.rsplit("/", 1)[-1]
     if segment == "Main_Page":
+        return True
+    # MediaWiki "[edit]", history and diff links sit inside the article body, so
+    # the nav/sidebar filtering doesn't catch them. They used up the page budget.
+    if segment == "index.php" or any(k in parsed.query for k in _NON_ARTICLE_QUERY_KEYS):
         return True
     return segment.startswith(_NON_ARTICLE_PREFIXES)
 
@@ -43,6 +50,25 @@ def _clean_url(base: str, href: str) -> str | None:
     if _is_non_article_wiki_page(cleaned):
         return None
     return cleaned
+
+
+def _normalize_text(raw: str) -> str:
+    """Collapse whitespace but keep block boundaries as sentence boundaries.
+
+    Headings, list items and table rows have no closing punctuation. With all
+    newlines collapsed, each one ran into the following sentence ("Corporate
+    culture Co-founder Steve Wozniak ..."). A line without a terminal mark now
+    gets a period, and a table-cell tab becomes ": ".
+    """
+    lines = []
+    for raw_line in raw.splitlines():
+        line = " ".join(raw_line.replace("\t", ": ").split()).strip(": ")
+        if not line:
+            continue
+        if line[-1] not in ".!?:;":
+            line += "."
+        lines.append(line)
+    return " ".join(lines)
 
 
 async def _extract_page(page, url: str, depth: int) -> dict:
@@ -68,19 +94,28 @@ async def _extract_page(page, url: str, depth: int) -> dict:
                 '#mw-panel', '#mw-head', '#footer', '#siteSub',
                 '.vector-header', '.vector-page-toolbar', '.mw-jump-link',
                 '[role="banner"]', '[role="navigation"]', '[role="complementary"]',
+                // language list, table of contents and "[edit]" labels: each
+                // leaked into the text as one long run-on "entity".
+                '.interlanguage-link', '#p-lang-btn', '#p-lang', '.vector-dropdown',
+                '#vector-toc', '.vector-toc', '#toc', '.mw-editsection', '.mw-indicators',
             ];
-            const clone = document.body.cloneNode(true);
-            kill.forEach(tag => clone.querySelectorAll(tag).forEach(el => el.remove()));
+            // Clean the LIVE document, not a detached clone. A detached node
+            // has no layout, so innerText behaves like textContent and drops
+            // every line break between blocks and table cells. That produced
+            // glued text such as "Key peopleSatya Nadella" and merged section
+            // headings into the next sentence. The page is navigated away
+            // right after this, so changing its DOM is safe.
+            kill.forEach(tag => document.querySelectorAll(tag).forEach(el => el.remove()));
 
-            // Links come from the SAME cleaned clone as the text, not the
-            // raw document, so nav/sidebar/footer links never get queued.
-            const links = Array.from(clone.querySelectorAll('a[href]'))
+            // Links come from the same cleaned DOM as the text, so
+            // nav/sidebar/footer links never get queued.
+            const links = Array.from(document.body.querySelectorAll('a[href]'))
                 .map(e => e.getAttribute('href'));
 
-            return { text: clone.innerText, links };
+            return { text: document.body.innerText, links };
         }"""
     )
-    text = " ".join(result["text"].split())
+    text = _normalize_text(result["text"])
     links = result["links"]
 
     meta_description = ""
@@ -110,7 +145,8 @@ async def crawl(
 ) -> list[dict]:
     root_domain = urlparse(start_url).netloc
     visited: set[str] = set()
-    queue: list[tuple[str, int]] = [(start_url, 0)]
+    queued: set[str] = {start_url}
+    queue: deque[tuple[str, int]] = deque([(start_url, 0)])
     pages: list[dict] = []
 
     async with async_playwright() as p:
@@ -122,7 +158,7 @@ async def crawl(
         page.set_default_timeout(REQUEST_TIMEOUT_MS)
 
         while queue and len(pages) < max_pages:
-            url, depth = queue.pop(0)
+            url, depth = queue.popleft()
             if url in visited or depth > max_depth:
                 continue
             visited.add(url)
@@ -140,10 +176,11 @@ async def crawl(
             if depth < max_depth:
                 for href in data["links"]:
                     nxt = _clean_url(url, href)
-                    if not nxt or nxt in visited:
+                    if not nxt or nxt in queued:
                         continue
                     if same_domain_only and not _same_domain(nxt, root_domain):
                         continue
+                    queued.add(nxt)
                     queue.append((nxt, depth + 1))
 
         await browser.close()

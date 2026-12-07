@@ -1,11 +1,17 @@
+import re
+
 from rank_bm25 import BM25Okapi
 
 from graphitti.retrieval.base import RetrievalStrategy
 from graphitti.retrieval.text_index import TextChunkStore
 
+_WORD_RE = re.compile(r"\w+")
+
 
 def _tokenize(text: str) -> list[str]:
-    return text.lower().split()
+    # Split on word characters. `str.split()` kept punctuation, so "apple?" (the
+    # last word of most questions) never matched "apple" in the corpus.
+    return _WORD_RE.findall(text.lower())
 
 
 class SparseBM25Strategy(RetrievalStrategy):

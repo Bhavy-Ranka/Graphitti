@@ -50,29 +50,31 @@ graphitti/
 
 ## One graph at a time
 
-`POST /ingest` defaults to `reset=true`: every crawl clears the existing
-Neo4j graph and text index before loading the new one, so ingesting a new
-URL always replaces the previous entity's graph instead of merging into it.
-The Streamlit dashboard always calls `/ingest` with `reset=true` and
-re-fetches `/graph` after every ingest, so the graph panel only ever shows
-the entity you just crawled.
+`POST /ingest` defaults to `reset=true`: each crawl replaces the existing
+Neo4j graph and text index, so ingesting a new URL never merges into the
+previous one. The new graph is loaded first and the old one is deleted only
+after that load succeeds. If the load fails, the previous graph stays.
+Crawled pages are saved to `data/` so the in-memory text index is rebuilt
+when the API restarts. The query pipeline (indexes plus the compiled
+LangGraph) is built once per ingest and reused by every `/query`.
 
 ## Retrieval strategies
 
-- `sparse_bm25` — BM25Okapi over chunk text (`retrieval/bm25.py`)
-- `dense_vector` — sentence-transformers if available, TF-IDF + cosine
-  fallback otherwise (`retrieval/dense.py`)
-- `graph_traversal` — fuzzy-match query entities, multi-hop BFS
+- `sparse_bm25`: BM25Okapi over chunk text (`retrieval/bm25.py`)
+- `dense_vector`: sentence-transformers if installed, otherwise TF-IDF + cosine
+  (`retrieval/dense.py`)
+- `graph_traversal`: match query entities on whole words, then a multi-hop BFS
   (`GRAPH_MAX_HOPS`, default 2)
-- `graph_1hop` — same traversal strategy restricted to 1 hop, used for
-  `single_fact_lookup` intents
-- `entity_centric` — full 1-hop neighborhood of the best-matching entity,
-  sorted by edge confidence
-- `hybrid_fusion` — reciprocal-rank fusion across all of the above
+- `graph_1hop`: the same traversal limited to 1 hop
+- `entity_centric`: the 1-hop neighbourhood of the best-matching entity
+- `hybrid_fusion`: reciprocal-rank fusion of dense + BM25 + graph traversal,
+  one list per kind of signal
 
-`routing/query_router.py` maps each classified intent to one of these
-strategies (`STRATEGY_MAP`), falling back to `hybrid_fusion` whenever
-intent-classification confidence is below `confidence_floor` (0.55).
+`routing/query_router.py` maps each intent to a strategy (`STRATEGY_MAP`).
+Entity-style questions go to `hybrid_fusion`, keyword lookups to BM25, and
+open-ended questions to dense retrieval. Any classification below the 0.55
+confidence floor falls back to `hybrid_fusion`. The map is based on measured
+results: see [benchmarks/README.md](benchmarks/README.md).
 
 ## Extraction pipeline
 
@@ -100,3 +102,12 @@ streamlit run graphitti/streamlit_app.py
 Open the Streamlit URL it prints, paste a URL in the sidebar, click
 **Crawl & Ingest**, then use the **Knowledge Graph** tab to see that
 entity's graph and the **Ask a Question** tab to query it.
+
+## Tests and benchmarks
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests -q          # offline regression tests (a Neo4j test runs only if Neo4j is up; read-only)
+```
+
+The benchmark harness and its results are in [benchmarks/README.md](benchmarks/README.md).
