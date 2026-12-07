@@ -45,4 +45,6 @@ def resolve_entity_aliases(triples: list[dict]) -> list[dict]:
     for t in triples:
         t["subject"] = alias_map.get(t["subject"], t["subject"])
         t["object"] = alias_map.get(t["object"], t["object"])
-    return triples
+    # Merging aliases can map both ends of an edge to the same entity ("Kapoor
+    # starred Shraddha Kapoor" becomes a self-loop). Those edges carry no information.
+    return [t for t in triples if t["subject"] != t["object"]]

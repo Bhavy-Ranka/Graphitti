@@ -2,7 +2,6 @@ import logging
 import re
 import nltk
 from nltk import RegexpParser, pos_tag, sent_tokenize, word_tokenize
-from nltk.stem import WordNetLemmatizer
 from nltk.tree import Tree
 
 log = logging.getLogger("nlp_pipeline")
@@ -38,7 +37,6 @@ def ensure_nltk_data() -> None:
     _bootstrapped = True
 
 
-_lemmatizer = WordNetLemmatizer()
 _GRAMMAR = r"""
   NP: {<NNP><CD><,>?<CD>}
   NP: {<DT|PRP\$>?<JJ.*>*<NN.*|NNP.*|PRP>+<CD>?(<,><NNP.*|CD>+)*(<CC><DT>?<JJ.*>*<NN.*|NNP.*>+)?}
@@ -50,11 +48,14 @@ _GRAMMAR = r"""
 _BE_FORMS = {"is", "are", "was", "were", "be", "been", "being", "'s", "'re"}
 
 _HEDGE_WORDS = re.compile(
-    r"\b(may|might|could|allegedly|reportedly|reputedly|apparently|possibly|"
+    r"\b(might|could|allegedly|reportedly|reputedly|apparently|possibly|"
     r"rumor(?:ed)?|claims?|claimed|suggests?|suggested|appears? to|seem(?:s|ed)? to|"
     r"believed to|thought to|according to)\b",
     re.I,
 )
+# Lower-case only: the modal "may" is a hedge, the month "May" (e.g. "born in May
+# 1990") is not, and matching it case-insensitively docked those facts 0.25.
+_MODAL_MAY = re.compile(r"\bmay\b")
 
 _NEGATION = re.compile(r"\b(not|n't|never|no longer)\b", re.I)
 
@@ -89,6 +90,9 @@ _ROLE_WORDS = {
     "chairwoman": "chairman", "chief executive": "ceo", "coach": "coach",
     "manager": "manager", "editor": "editor", "producer": "producer",
 }
+# Whole-word match: a plain substring test turned "authority" into `author` and
+# "directory" into `director`.
+_ROLE_PATTERNS = [(re.compile(rf"\b{re.escape(r)}\b"), w) for r, w in _ROLE_WORDS.items()]
 
 _NE_LABEL_MAP = {
     "PERSON": "Person",
@@ -106,8 +110,29 @@ _PRONOUNS = {
 _PERSON_PRONOUNS = {"he", "him", "his", "she", "her", "hers"}
 _PLURAL_PRONOUNS = {"they", "them", "their", "theirs"}
 
+_ne_chunker = None
+
+
+def _get_ne_chunker():
+    """Load the NE chunker once per process.
+
+    `nltk.ne_chunk()` builds a new chunker (reading the model from disk) on
+    every call: ~1.1 s per sentence on NLTK 3.9+, against ~5 ms for a cached
+    one. NER ran on every sentence, so it dominated ingest time.
+    """
+    global _ne_chunker
+    if _ne_chunker is None:
+        try:
+            from nltk.chunk import ne_chunker
+            _ne_chunker = ne_chunker()
+        except ImportError:  # NLTK < 3.9: ne_chunk() reads a cached pickle, so it is cheap
+            _ne_chunker = False
+    return _ne_chunker
+
+
 def _ne_spans(tags: list[tuple[str, str]]) -> dict[tuple[int, int], str]:
-    tree = nltk.ne_chunk(tags)
+    chunker = _get_ne_chunker()
+    tree = chunker.parse(tags) if chunker else nltk.ne_chunk(tags)
     spans: dict[tuple[int, int], str] = {}
     idx = 0
     prev_label = None
@@ -139,6 +164,7 @@ def _flatten_chunks(chunk_tree: Tree) -> list[dict]:
             chunks.append({
                 "label": node.label(),
                 "tokens": words,
+                "tags": [t for w, t in node.leaves()],
                 "text": " ".join(words),
                 "start": idx,
                 "end": idx + n - 1,
@@ -149,11 +175,37 @@ def _flatten_chunks(chunk_tree: Tree) -> list[dict]:
     return chunks
 
 
+_LEADING_FUNCTION_WORDS = re.compile(
+    r"^(?:(?:the|a|an|this|that|these|those|its|their|his|her|our|my|your|some|several|"
+    r"all|both|other|another|such|each|every|many|most|wherein|whereby|which|whose)\s+)+",
+    re.I,
+)
+_EDGE_PUNCT = re.compile(r"^[\W_]+|[^\w.)'\"]+$")
+
+
+def _canonical_entity_name(text: str) -> str:
+    """Normalize an NP so different mentions of an entity map to one node.
+
+    On real Wikipedia text the raw NPs gave separate nodes for "the Apple",
+    "that Nvidia", "] Apple" and "That year, Apple". The real entity then
+    never became a well-connected node, and graph retrieval missed it.
+    """
+    text = _EDGE_PUNCT.sub("", text)
+    # "That year, Apple" / "market share, Apple": the NP grammar's comma-list
+    # rule joined an all-lowercase phrase to a name. Keep only the name part.
+    parts = text.split(", ")
+    while len(parts) > 1 and not any(w[:1].isupper() for w in _LEADING_FUNCTION_WORDS.sub("", parts[0]).split()):
+        parts = parts[1:]
+    text = ", ".join(parts)
+    text = _LEADING_FUNCTION_WORDS.sub("", text)
+    return _EDGE_PUNCT.sub("", text).strip()
+
+
 def _clean_np_text(text: str) -> str:
     text = re.sub(r"\s+,\s*", ", ", text)
     text = re.sub(r"\s+'s\b", "'s", text)
     text = text.strip(" ,")
-    return text
+    return _canonical_entity_name(text)
 
 
 def _guess_type(np_chunk: dict, ne_spans: dict[tuple[int, int], str]) -> str:
@@ -240,7 +292,7 @@ def _is_passive(vp_tokens: list[str], vp_tags: list[str]) -> bool:
 
 def _confidence(base: float, sentence: str, negated: bool) -> float:
     score = base
-    if _HEDGE_WORDS.search(sentence):
+    if _HEDGE_WORDS.search(sentence) or _MODAL_MAY.search(sentence):
         score -= 0.25
     if negated:
         score -= 0.1
@@ -251,6 +303,8 @@ class _EntityMemory:
         self.last_person = None
         self.last_plural_or_org = None
         self.last_any = None
+        # PERSON names the NE chunker found in the current sentence (longest first)
+        self.sentence_persons: list[str] = []
 
     def update(self, text: str, etype: str):
         self.last_any = text
@@ -268,15 +322,31 @@ class _EntityMemory:
         return self.last_plural_or_org or self.last_any
 
 
-def _resolve_np_text(np_chunk: dict, etype: str, memory: "_EntityMemory") -> tuple[str, bool]:
-    """Returns (resolved_text, was_pronoun)."""
+def _resolve_np_text(np_chunk: dict, etype: str, memory: "_EntityMemory") -> tuple[str | None, bool]:
+    """Returns (resolved_text, was_pronoun).
+
+    An unresolved pronoun returns None so that emit() drops the triple. It used
+    to return the pronoun itself, which added nodes like "He" and "It" to the
+    graph. Those then matched almost any query, because "he" is inside "the".
+    """
     text = np_chunk["text"].strip()
     if text.lower() in _PRONOUNS:
-        resolved = memory.resolve(text.lower())
-        if resolved:
-            return resolved, True
-        return text, True
-    return _clean_np_text(text), False
+        return memory.resolve(text.lower()), True
+    return _trim_to_person(_clean_np_text(text), memory.sentence_persons), False
+
+
+def _trim_to_person(text: str, persons: list[str]) -> str:
+    """'chief executive Jensen Huang' -> 'Jensen Huang'.
+
+    The NP grammar attaches titles to names, so every mention of a person
+    became its own node ("officer Tim Cook", "Apple CEO Tim Cook"). If the NP
+    ends with a PERSON name the NE chunker found, keep just that name. A list
+    such as "Austin, Elon Musk" (prefix ends in a comma) is left alone.
+    """
+    for p in persons:
+        if text != p and text.endswith(" " + p) and not text[: -len(p)].rstrip().endswith(","):
+            return p
+    return text
 
 _chunker = RegexpParser(_GRAMMAR)
 
@@ -286,6 +356,10 @@ def _extract_from_sentence(sentence: str, memory: "_EntityMemory") -> list[dict]
         return []
     tags = pos_tag(tokens)
     ne_spans = _ne_spans(tags)
+    memory.sentence_persons = sorted(
+        {" ".join(tokens[s:e + 1]) for (s, e), label in ne_spans.items() if label == "PERSON"},
+        key=len, reverse=True,
+    )
     tree = _chunker.parse(tags)
     chunks = _flatten_chunks(tree)
 
@@ -328,8 +402,9 @@ def _extract_from_sentence(sentence: str, memory: "_EntityMemory") -> list[dict]
             continue
 
         vp = chunks[j]
-        vp_tags = pos_tag(vp["tokens"])
-        vp_tag_list = [t for _, t in vp_tags]
+        # Reuse the in-context POS tags. Re-tagging the verb phrase on its own
+        # took extra time and gave worse tags (e.g. VBD vs VBN).
+        vp_tag_list = vp["tags"]
         passive = _is_passive(vp["tokens"], vp_tag_list)
         pred_base, negated = _predicate_from_vp(vp["tokens"], vp_tag_list, passive)
 
@@ -355,6 +430,7 @@ def _extract_from_sentence(sentence: str, memory: "_EntityMemory") -> list[dict]
                     for s_text, (subj_text, subj_pron) in zip(subj_variants, subj_resolved):
                         emit(a_text, a_type, pred_base, subj_text,
                              subj_np.get("etype", "Other"), 0.7, negated, a_pron or subj_pron)
+                    if a_text and not a_pron:
                         memory.update(a_text, a_type)
                 handled = True
                 k += 1
@@ -364,7 +440,7 @@ def _extract_from_sentence(sentence: str, memory: "_EntityMemory") -> list[dict]
             obj_variants = _split_conjunction(obj_np)
 
             role_key = obj_np["text"].lower()
-            role_head = next((w for r, w in _ROLE_WORDS.items() if r in role_key), None)
+            role_head = next((w for pat, w in _ROLE_PATTERNS if pat.search(role_key)), None)
             if pred_base == "is" and role_head and k + 1 < n and chunks[k + 1]["label"] == "PP" \
                     and chunks[k + 1]["tokens"][0].lower() in ("of", "at"):
                 pp = chunks[k + 1]
@@ -443,10 +519,18 @@ def normalize_entity_types(triples: list[dict]) -> list[dict]:
         t["object_type"] = majority.get(t["object"], t.get("object_type", "Other"))
     return triples
 
-def extract_triples_from_chunk(chunk_text: str) -> list[dict]:
-    """Extract raw triples (no source metadata) from a single text chunk."""
+def new_entity_memory() -> _EntityMemory:
+    return _EntityMemory()
+
+
+def extract_triples_from_chunk(chunk_text: str, memory: _EntityMemory | None = None) -> list[dict]:
+    """Extract raw triples (no source metadata) from a single text chunk.
+
+    Pass the same `memory` for consecutive chunks of one page so a pronoun at
+    the start of a chunk can resolve to an entity from the previous chunk.
+    """
     ensure_nltk_data()
-    memory = _EntityMemory()
+    memory = memory if memory is not None else _EntityMemory()
     triples: list[dict] = []
     for sentence in sent_tokenize(chunk_text):
         sentence = sentence.strip()

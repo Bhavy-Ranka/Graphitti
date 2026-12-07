@@ -4,14 +4,17 @@ from datetime import datetime, timezone
 from graphitti.extraction.chunking import semantic_chunk
 from graphitti.extraction.direction import normalize_direction
 from graphitti.extraction.entity_resolution import resolve_entity_aliases
-from graphitti.extraction.nlp_pipeline import extract_triples_from_chunk, normalize_entity_types
+from graphitti.extraction.nlp_pipeline import (
+    extract_triples_from_chunk,
+    new_entity_memory,
+    normalize_entity_types,
+)
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("triple_extractor")
 
-def _extract_chunk(chunk_text: str) -> list[dict]:
+def _extract_chunk(chunk_text: str, memory) -> list[dict]:
     try:
-        return extract_triples_from_chunk(chunk_text)
+        return extract_triples_from_chunk(chunk_text, memory)
     except Exception as e:
         log.warning(f"NLTK extraction failed for chunk, skipping: {e}")
         return []
@@ -19,9 +22,11 @@ def _extract_chunk(chunk_text: str) -> list[dict]:
 def extract_triples_from_page(page: dict) -> list[dict]:
     chunks = semantic_chunk(page["text"])
     all_triples = []
+    # One pronoun-resolution memory per page, carried across chunk boundaries.
+    memory = new_entity_memory()
 
     for i, chunk in enumerate(chunks):
-        for t in _extract_chunk(chunk):
+        for t in _extract_chunk(chunk, memory):
             if not t.get("subject") or not t.get("object"):
                 continue
             triple = {
