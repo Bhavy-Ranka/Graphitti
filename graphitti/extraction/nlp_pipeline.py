@@ -329,10 +329,12 @@ def _resolve_np_text(np_chunk: dict, etype: str, memory: "_EntityMemory") -> tup
     to return the pronoun itself, which added nodes like "He" and "It" to the
     graph. Those then matched almost any query, because "he" is inside "the".
     """
-    text = np_chunk["text"].strip()
+    # Check for a pronoun AFTER cleaning: "that it" or "which he" only turn into
+    # a bare pronoun once the leading function word is stripped.
+    text = _clean_np_text(np_chunk["text"].strip())
     if text.lower() in _PRONOUNS:
         return memory.resolve(text.lower()), True
-    return _trim_to_person(_clean_np_text(text), memory.sentence_persons), False
+    return _trim_to_person(text, memory.sentence_persons), False
 
 
 def _trim_to_person(text: str, persons: list[str]) -> str:
@@ -373,6 +375,10 @@ def _extract_from_sentence(sentence: str, memory: "_EntityMemory") -> list[dict]
 
     def emit(subj_text, subj_type, pred, obj_text, obj_type, conf_base, negated, pronoun_used):
         if not subj_text or not obj_text:
+            return
+        # Final guard: some paths (e.g. the object NP of a trailing PP) build text
+        # without going through _resolve_np_text.
+        if subj_text.strip().lower() in _PRONOUNS or obj_text.strip().lower() in _PRONOUNS:
             return
         if subj_text.strip().lower() == obj_text.strip().lower():
             return

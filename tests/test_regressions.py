@@ -42,6 +42,14 @@ def test_unresolved_pronoun_is_not_an_entity():
     assert "He" not in names
 
 
+def test_pronoun_hidden_behind_function_word_is_not_an_entity():
+    # "that it" / "which he" only becomes a bare pronoun after name cleanup.
+    # Found by the live ingest test, which produced nodes "it" and "he".
+    for text in ["Rivals said that it set prices from competitors.", "The board stood on firmer ground in which he led."]:
+        names = {s.lower() for s, *_ in _triples(text)} | {o.lower() for _, _, o, _ in _triples(text)}
+        assert not names & {"it", "he"}
+
+
 def test_month_may_is_not_a_hedge():
     born = [t for t in _triples("Jobs was born in May 1955.") if t[1] == "born_in"]
     assert born and born[0][3] >= 0.65  # it used to lose 0.25 as a "hedge"

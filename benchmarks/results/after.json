@@ -1,5 +1,5 @@
 {
-  "code_root": "current code",
+  "code_root": "C:\\Users\\BHAVY RANKA\\Desktop\\Graphitti",
   "corpus": {
     "pages": 5,
     "words": 62609,
@@ -34,24 +34,24 @@
   "extract": {
     "sample": {
       "words": 3000,
-      "seconds": 0.84,
-      "words_per_s": 3579.1,
+      "seconds": 0.79,
+      "words_per_s": 3811.8,
       "triples": 187,
-      "entities": 199,
-      "pronoun_entities": 1,
-      "triples_touching_pronoun_entities": 1,
-      "pct_triples_with_pronoun_entity": 0.53
+      "entities": 198,
+      "pronoun_entities": 0,
+      "triples_touching_pronoun_entities": 0,
+      "pct_triples_with_pronoun_entity": 0.0
     },
     "full": {
       "pages": 5,
       "words": 62609,
-      "seconds": 17.24,
-      "words_per_s": 3630.7,
-      "triples": 4120,
-      "entities": 3360,
-      "pronoun_entities": 2,
-      "triples_touching_pronoun_entities": 4,
-      "pct_triples_with_pronoun_entity": 0.1
+      "seconds": 16.49,
+      "words_per_s": 3797.4,
+      "triples": 4107,
+      "entities": 3354,
+      "pronoun_entities": 0,
+      "triples_touching_pronoun_entities": 0,
+      "pct_triples_with_pronoun_entity": 0.0
     }
   },
   "routing": {
@@ -146,11 +146,11 @@
   "retrieval": {
     "n_questions": 34,
     "graph": {
-      "triples": 4120,
-      "entities": 3360,
-      "pronoun_entities": 2,
-      "triples_touching_pronoun_entities": 4,
-      "pct_triples_with_pronoun_entity": 0.1
+      "triples": 4107,
+      "entities": 3354,
+      "pronoun_entities": 0,
+      "triples_touching_pronoun_entities": 0,
+      "pct_triples_with_pronoun_entity": 0.0
     },
     "chunks": 376,
     "strategies": {
@@ -194,16 +194,16 @@
   },
   "latency": {
     "n_samples": 170,
-    "orchestrator_build_ms": 86.6,
+    "orchestrator_build_ms": 82.8,
     "rebuild_per_query": {
-      "p50_ms": 110.1,
-      "p95_ms": 136.0,
-      "mean_ms": 112.7
+      "p50_ms": 103.7,
+      "p95_ms": 114.8,
+      "mean_ms": 105.3
     },
     "cached_orchestrator": {
-      "p50_ms": 15.0,
-      "p95_ms": 22.9,
-      "mean_ms": 16.1
+      "p50_ms": 14.7,
+      "p95_ms": 17.0,
+      "mean_ms": 14.8
     }
   }
 }

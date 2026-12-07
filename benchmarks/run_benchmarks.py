@@ -20,12 +20,14 @@ Retrieval and latency use the in-memory graph store, so no Neo4j data is touched
 from __future__ import annotations
 
 import argparse
+import logging
 import json
 import os
 import statistics
 import sys
 import tempfile
 import time
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -123,10 +125,29 @@ def _build(pages, triples):
     return text, graph, router, Orchestrator
 
 
+_DASHES = dict.fromkeys(map(ord, "‐‑‒–—―−"), "-")
+_QUOTES = dict.fromkeys(map(ord, "‘’‛′"), "'")
+
+
+def _norm(text: str) -> str:
+    """Normalize text before matching against gold answers.
+
+    LLMs (gpt-oss in particular) write non-breaking hyphens, narrow no-break
+    spaces and curly apostrophes. Without this, "Satya Nadella" does not
+    match the gold "Satya Nadella", and correct answers are scored as wrong.
+    """
+    text = unicodedata.normalize("NFKC", text or "").translate(_DASHES).translate(_QUOTES)
+    return " ".join(text.lower().split())
+
+
+def _contains_answer(text: str, answers) -> bool:
+    t = _norm(text)
+    return any(_norm(a) in t for a in answers)
+
+
 def _hit_rank(evidence, answers):
     for i, e in enumerate(evidence):
-        text = (e.get("text") or "").lower()
-        if any(a.lower() in text for a in answers):
+        if _contains_answer(e.get("text") or "", answers):
             return i + 1
     return None
 
@@ -201,6 +222,125 @@ def bench_latency(pages, triples, repeats: int):
     return out
 
 
+class _RetryCounter(logging.Handler):
+    """Counts the Groq SDK's automatic retries (e.g. HTTP 429), so LLM timings
+    that include rate-limit waits can be reported separately."""
+
+    def __init__(self):
+        super().__init__(level=logging.INFO)
+        self.count = 0
+
+    def emit(self, record):
+        if "Retrying request" in record.getMessage():
+            self.count += 1
+
+
+class _CountingChain:
+    def __init__(self, inner, name, failures):
+        self.inner, self.name, self.failures = inner, name, failures
+
+    def invoke(self, *a, **k):
+        try:
+            return self.inner.invoke(*a, **k)
+        except Exception as e:
+            self.failures.append(f"{self.name}: {type(e).__name__}: {str(e)[:120]}")
+            raise
+
+
+def bench_llm(pages, triples, delay_s: float, n_route_latency: int):
+    """LLM-mode benchmark: LLM routing accuracy, end-to-end answer accuracy,
+    and latency including LLM calls. Paced to stay under the Groq token-per-minute limit."""
+    import graphitti.orchestration.synthesis_chain as sc
+    import graphitti.routing.query_router as qr
+
+    failures: list[str] = []
+    for getter in ("get_classify_chain", "get_rephrase_chain", "get_decompose_chain"):
+        orig = getattr(qr, getter)
+        setattr(qr, getter, (lambda o, n: (lambda: _CountingChain(o(), n, failures)))(orig, getter))
+    orig_syn = sc._get_chain
+    sc._get_chain = lambda: _CountingChain(orig_syn(), "synthesis", failures)
+
+    retries = _RetryCounter()
+    for name in ("groq._base_client", "groq"):
+        lg = logging.getLogger(name)
+        lg.setLevel(logging.INFO)
+        lg.addHandler(retries)
+
+    # 1. LLM intent classification accuracy
+    routing = json.loads((HERE / "routing_eval.json").read_text(encoding="utf-8"))
+    correct, n_fail_before = 0, len(failures)
+    for row in routing:
+        r = qr.classify_intent(row["query"])
+        correct += r["intent"] == row["intent"]
+        time.sleep(delay_s / 4)
+    llm_routing = {"n": len(routing), "accuracy": round(correct / len(routing), 4),
+                   "llm_failures": len(failures) - n_fail_before}
+    print(f"[llm/routing] accuracy {llm_routing['accuracy']:.1%} ({correct}/{len(routing)}), failures={llm_routing['llm_failures']}")
+
+    # 2. End-to-end QA with LLM routing + synthesis
+    text, graph, router, Orchestrator = _build(pages, triples)
+    orch = Orchestrator(text, graph, router=router)
+    qa = json.loads((HERE / "qa_eval.json").read_text(encoding="utf-8"))
+    rows = []
+    for row in qa:
+        f0, r0 = len(failures), retries.count
+        t0 = time.perf_counter()
+        res = orch.answer(row["q"])
+        ms = (time.perf_counter() - t0) * 1000
+        answer = res.get("answer") or ""
+        rows.append({
+            "q": row["q"], "ms": ms, "gold": row["a"], "answer": answer[:600],
+            "answer_correct": _contains_answer(answer, row["a"]),
+            "evidence_hit": _hit_rank(res.get("evidence") or [], row["a"]) is not None,
+            "faithfulness": res.get("faithfulness"), "retries": res.get("retries") or 0,
+            "strategy": res.get("strategy_used"), "intent": (res.get("routing") or {}).get("intent"),
+            "llm_failed": len(failures) > f0, "rate_limited": retries.count > r0,
+        })
+        time.sleep(delay_s)
+    clean = [r["ms"] for r in rows if not r["rate_limited"] and not r["llm_failed"]]
+    n = len(rows)
+    e2e = {
+        "n": n,
+        "answer_accuracy": round(sum(r["answer_correct"] for r in rows) / n, 4),
+        "evidence_hit_at_5": round(sum(r["evidence_hit"] for r in rows) / n, 4),
+        "avg_faithfulness": round(statistics.mean(r["faithfulness"] or 0 for r in rows), 3),
+        "queries_with_retry": sum(1 for r in rows if r["retries"]),
+        "questions_with_llm_failure": sum(r["llm_failed"] for r in rows),
+        "questions_rate_limited": sum(r["rate_limited"] for r in rows),
+        "latency_ms_excluding_rate_limited": {"n": len(clean), "p50": round(pct(clean, 50)), "p95": round(pct(clean, 95))},
+        "rows": rows,
+    }
+    print(f"[llm/e2e] answer accuracy {e2e['answer_accuracy']:.1%}, evidence hit@5 {e2e['evidence_hit_at_5']:.1%}, "
+          f"p50 {e2e['latency_ms_excluding_rate_limited']['p50']}ms p95 {e2e['latency_ms_excluding_rate_limited']['p95']}ms "
+          f"(n={len(clean)}), llm failures in {e2e['questions_with_llm_failure']} q, rate-limited {e2e['questions_rate_limited']} q, "
+          f"retries in {e2e['queries_with_retry']} q")
+
+    # 3. Routing latency: classify + rephrase run in parallel (router.route) vs one after another
+    route_latency = None
+    if n_route_latency:
+        par, seq = [], []
+        for row in qa[:n_route_latency]:
+            r0 = retries.count
+            t0 = time.perf_counter()
+            router.route(row["q"])
+            p = (time.perf_counter() - t0) * 1000
+            time.sleep(delay_s / 2)
+            t0 = time.perf_counter()
+            qr.classify_intent(row["q"])
+            qr.rephrase_query(row["q"])
+            s = (time.perf_counter() - t0) * 1000
+            if retries.count == r0:
+                par.append(p)
+                seq.append(s)
+            time.sleep(delay_s / 2)
+        route_latency = {"n": len(par), "parallel_p50_ms": round(pct(par, 50)), "sequential_p50_ms": round(pct(seq, 50))}
+        print(f"[llm/route-latency] parallel p50 {route_latency['parallel_p50_ms']}ms vs sequential p50 "
+              f"{route_latency['sequential_p50_ms']}ms (n={len(par)})")
+
+    return {"routing": llm_routing, "end_to_end": e2e, "route_latency": route_latency,
+            "llm_failure_messages": failures[:20], "sdk_retries": retries.count}
+
+
 def main():
     global CACHE
     ap = argparse.ArgumentParser()
@@ -211,13 +351,31 @@ def main():
     ap.add_argument("--sections", default="extract,routing,retrieval,latency")
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--cache-dir", default=str(CACHE), help="where pages.json / triples.json live")
+    ap.add_argument("--llm", action="store_true",
+                    help="run ONLY the LLM-mode section (needs GROQ_API_KEY); offline sections are skipped")
+    ap.add_argument("--llm-delay", type=float, default=20.0, help="seconds between questions (Groq TPM pacing)")
+    ap.add_argument("--route-latency-n", type=int, default=8)
     args = ap.parse_args()
     CACHE = Path(args.cache_dir)
 
     sys.path.insert(0, str(Path(args.code_root).resolve()))
-    os.environ["GROQ_API_KEY"] = ""  # deterministic offline mode
-    import logging
-    logging.disable(logging.INFO)
+    if not args.llm:
+        os.environ["GROQ_API_KEY"] = ""  # deterministic offline mode
+    logging.getLogger().setLevel(logging.WARNING)
+    for noisy in ("crawler", "triple_extractor", "graph_loader", "nlp_pipeline", "httpx"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+    if args.llm:
+        from graphitti.config import GROQ_API_KEY, GROQ_MODEL
+        if not GROQ_API_KEY:
+            sys.exit("--llm needs GROQ_API_KEY in .env")
+        corpus = load_pages()
+        triples = json.loads((Path(args.triples) if args.triples else CACHE / "triples.json").read_text(encoding="utf-8"))
+        results = {"code_root": str(Path(args.code_root).resolve()), "model": GROQ_MODEL,
+                   "llm": bench_llm(corpus["pages"], triples, args.llm_delay, args.route_latency_n)}
+        Path(args.out).write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"wrote {args.out}")
+        return
 
     corpus = load_pages()
     pages = corpus["pages"]

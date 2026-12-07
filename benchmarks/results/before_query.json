@@ -1,5 +1,5 @@
 {
-  "code_root": "original code (747ca14) + 1-line import fix",
+  "code_root": "C:\\Users\\BHAVY RANKA\\AppData\\Local\\Temp\\claude\\s\\297553735422\\scratchpad\\baseline",
   "corpus": {
     "pages": 5,
     "words": 62559,
@@ -208,17 +208,17 @@
     }
   },
   "latency": {
-    "n_samples": 102,
-    "orchestrator_build_ms": 72.7,
+    "n_samples": 170,
+    "orchestrator_build_ms": 75.9,
     "rebuild_per_query": {
-      "p50_ms": 99.6,
-      "p95_ms": 145.8,
-      "mean_ms": 105.4
+      "p50_ms": 88.7,
+      "p95_ms": 130.2,
+      "mean_ms": 92.5
     },
     "cached_orchestrator": {
-      "p50_ms": 9.4,
-      "p95_ms": 50.8,
-      "mean_ms": 12.3
+      "p50_ms": 7.3,
+      "p95_ms": 49.9,
+      "mean_ms": 11.2
     }
   }
 }
