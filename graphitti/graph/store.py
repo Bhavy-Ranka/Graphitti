@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import difflib
+import re
 from abc import ABC, abstractmethod
+from functools import lru_cache
 
 import networkx as nx
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 from graphitti.config import NEO4J_PASSWORD, NEO4J_URI, NEO4J_USER
 
@@ -25,19 +28,69 @@ class GraphStore(ABC):
     def contested_edges(self) -> list[dict]:
         pass
 
+    def invalidate(self) -> None:
+        """Clear any cached state after the graph changes. A no-op by default."""
 
-def _fuzzy_match(name_pool: list[str], query: str, top_k: int) -> list[str]:
-    q = query.lower()
-    substring_hits = [n for n in name_pool if n.lower() in q or q in n.lower()]
-    if len(substring_hits) >= top_k:
-        return substring_hits[:top_k]
-    candidates = set(substring_hits)
-    tokens = [q] + q.split()
-    for tok in tokens:
-        candidates.update(difflib.get_close_matches(tok, name_pool, n=top_k, cutoff=0.6))
+
+_WORD_RE = re.compile(r"\w+")
+_MATCH_STOPWORDS = frozenset(ENGLISH_STOP_WORDS) | {"s"}
+
+
+@lru_cache(maxsize=200_000)
+def _content_tokens(text: str) -> tuple[str, ...]:
+    """Lower-cased word tokens with punctuation and stopwords removed."""
+    return tuple(t for t in _WORD_RE.findall(text.lower()) if t not in _MATCH_STOPWORDS)
+
+
+def _fuzzy_match(name_pool: list[str], query: str, top_k: int,
+                 degree: dict[str, int] | None = None) -> list[str]:
+    """Rank entity names by how well they match the query, best first.
+
+    The old version used a raw substring test (`name in query`), so an entity
+    "He" matched "Who is t*he* CEO…", and the order of matches was arbitrary.
+    Now matching is on whole content words (stopwords ignored):
+      * the entity's full name appears in the query: best, longer names first
+      * otherwise: the share of the entity's words that appear in the query
+    When scores tie, the better-connected node wins (`degree`). Of several
+    surface forms that match equally, the hub ("Apple" with 100+ edges) is
+    the useful seed, not a one-edge variant.
+    difflib is kept only as a fallback for typos.
+    """
+    degree = degree or {}
+    q_tokens = _content_tokens(query)
+    if not q_tokens:
+        return []
+    q_set = set(q_tokens)
+    q_padded = f" {' '.join(q_tokens)} "
+
+    scored: list[tuple[float, str]] = []
+    for name in name_pool:
+        n_tokens = _content_tokens(name)
+        if not n_tokens:  # pronouns, "the", punctuation-only names
+            continue
+        if f" {' '.join(n_tokens)} " in q_padded:
+            score = 2.0 + len(n_tokens)
+        else:
+            overlap = sum(1 for t in n_tokens if t in q_set)
+            if overlap == 0:
+                continue
+            score = overlap / len(n_tokens)
+            if score < 0.5:
+                continue
+        scored.append((score, name))
+
+    if scored:
+        scored.sort(key=lambda x: (-x[0], -degree.get(x[1], 0), len(x[1])))
+        return [name for _, name in scored[:top_k]]
+
+    candidates: list[str] = []
+    for tok in [" ".join(q_tokens), *q_tokens]:
+        for m in difflib.get_close_matches(tok, name_pool, n=top_k, cutoff=0.75):
+            if m not in candidates:
+                candidates.append(m)
         if len(candidates) >= top_k:
             break
-    return list(candidates)[:top_k]
+    return candidates[:top_k]
 
 
 class InMemoryGraphStore(GraphStore):
@@ -64,7 +117,7 @@ class InMemoryGraphStore(GraphStore):
             )
 
     def match_entities(self, query: str, top_k: int = 3) -> list[str]:
-        return _fuzzy_match(list(self.g.nodes), query, top_k)
+        return _fuzzy_match(list(self.g.nodes), query, top_k, degree=dict(self.g.degree()))
 
     def neighbors(self, entity_name: str) -> list[dict]:
         out = []
@@ -76,6 +129,7 @@ class InMemoryGraphStore(GraphStore):
         for nbr, _, data in self.g.in_edges(entity_name, data=True):
             out.append({"neighbor": nbr, "predicate": data["predicate"], "direction": "in",
                         "confidence": data["confidence"], "source_url": data["source_url"]})
+        out.sort(key=lambda n: n["confidence"] or 0.0, reverse=True)
         return out
 
     def bfs(self, seed_entities: list[str], max_hops: int = 2) -> list[dict]:
@@ -119,17 +173,31 @@ class Neo4jGraphStore(GraphStore):
             from neo4j import GraphDatabase
             driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
         self.driver = driver
+        self._names_cache: dict[str, int] | None = None  # name -> degree
 
     def close(self):
         self.driver.close()
 
+    def invalidate(self) -> None:
+        """Drop cached entity names. Call this after the graph changes (ingest or reset)."""
+        self._names_cache = None
+
+    def _entity_degrees(self) -> dict[str, int]:
+        # Matching needs every entity name. Fetch them once per graph version
+        # instead of on every call (hybrid fusion made 3 such calls per query).
+        if self._names_cache is None:
+            with self.driver.session() as session:
+                result = session.run(
+                    "MATCH (e:Entity) RETURN e.name AS name, size([(e)-[:REL]-() | 1]) AS degree")
+                self._names_cache = {r["name"]: r["degree"] for r in result}
+        return self._names_cache
+
     def _entity_names(self) -> list[str]:
-        with self.driver.session() as session:
-            result = session.run("MATCH (e:Entity) RETURN e.name AS name")
-            return [r["name"] for r in result]
+        return list(self._entity_degrees())
 
     def match_entities(self, query: str, top_k: int = 3) -> list[str]:
-        return _fuzzy_match(self._entity_names(), query, top_k)
+        degrees = self._entity_degrees()
+        return _fuzzy_match(list(degrees), query, top_k, degree=degrees)
 
     def neighbors(self, entity_name: str) -> list[dict]:
         with self.driver.session() as session:
@@ -139,28 +207,40 @@ class Neo4jGraphStore(GraphStore):
                 RETURN n.name AS neighbor, r.predicate AS predicate,
                        CASE WHEN startNode(r) = e THEN 'out' ELSE 'in' END AS direction,
                        r.confidence AS confidence, r.source_url AS source_url
+                ORDER BY r.confidence DESC
                 """,
                 name=entity_name,
             )
             return [dict(r) for r in result]
 
     def bfs(self, seed_entities: list[str], max_hops: int = 2) -> list[dict]:
+        """Match InMemoryGraphStore.bfs: seeds come first at hops=0, and each entity
+        appears once with its minimum hop count over all seeds.
+
+        Before: `*1..k` dropped the seeds, and `DISTINCT entity, hops` over
+        several seeds returned the same entity more than once.
+        """
         max_hops = int(max_hops)
         with self.driver.session() as session:
+            present = [r["name"] for r in session.run(
+                "UNWIND $seeds AS seed MATCH (s:Entity {name: seed}) RETURN s.name AS name",
+                seeds=seed_entities,
+            )]
+            if not present or max_hops < 1:
+                return [{"entity": e, "hops": 0} for e in present]
             result = session.run(
                 f"""
                 UNWIND $seeds AS seed
                 MATCH (s:Entity {{name: seed}})
-                CALL {{
-                  WITH s
-                  MATCH p = (s)-[:REL*1..{max_hops}]-(n:Entity)
-                  RETURN n.name AS entity, min(length(p)) AS hops
-                }}
-                RETURN DISTINCT entity, hops ORDER BY hops
+                MATCH p = (s)-[:REL*1..{max_hops}]-(n:Entity)
+                WHERE NOT n.name IN $seeds
+                RETURN n.name AS entity, min(length(p)) AS hops
+                ORDER BY hops
                 """,
-                seeds=seed_entities,
+                seeds=present,
             )
-            return [dict(r) for r in result]
+            reached = [dict(r) for r in result]
+        return [{"entity": e, "hops": 0} for e in present] + reached
 
     def contested_edges(self) -> list[dict]:
         with self.driver.session() as session:
