@@ -61,6 +61,6 @@ sample that change was checked to give byte-identical output to the original.
   extractor produces noisy entities on real prose. That is why
   `STRATEGY_MAP` sends entity questions to hybrid (text + graph). Better
   extraction (e.g. spaCy NER/dependency parsing or LLM extraction) is the next lever.
-- **LLM-mode latency is not measured** here because no key was available.
+- **LLM-mode latency is not measured** .
   Running classify and rephrase in parallel should save about one LLM
   round-trip per query, but that is not benchmarked yet.
