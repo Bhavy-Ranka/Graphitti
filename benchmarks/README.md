@@ -1,9 +1,6 @@
 # Benchmarks
 
-The scripts here measure Graphitti on a fixed corpus. The same harness runs
-against any checkout (`--code-root`), so the original and current code are
-measured the same way.
-
+The scripts here measure Graphitti on a fixed corpus.
 ## Reproduce
 
 ```bash
@@ -14,10 +11,6 @@ python benchmarks/crawl_corpus.py --code-root . --cache-dir benchmarks/.cache/af
 python benchmarks/run_benchmarks.py --code-root . --cache-dir benchmarks/.cache/after \
     --out benchmarks/results/after.json --full-extract --repeats 5
 ```
-
-To get the baseline numbers, check out `747ca14` into a separate worktree, add the
-one deleted config line (`ROUTING_LOG_PATH`) so it can import, and run the same
-two commands with `--code-root <that worktree>`.
 
 ## Method
 
@@ -32,7 +25,7 @@ All runs are **offline**: no `GROQ_API_KEY`, so routing is heuristic and the
 answer is extractive. That keeps every number deterministic and reproducible.
 Retrieval and latency use the in-memory graph store, so no Neo4j data is touched.
 
-## Results (Dec 2026, Windows laptop, Python 3.13)
+## Results 
 
 | Metric | Before | After |
 |---|---|---|
