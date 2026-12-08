@@ -111,3 +111,22 @@ python -m pytest tests -q          # offline regression tests (a Neo4j test runs
 ```
 
 The benchmark harness and its results are in [benchmarks/README.md](benchmarks/README.md).
+
+## Results
+
+Measured on a fixed corpus of 5 Wikipedia articles (~62.6k words), with 34 factual
+questions and 40 routing queries (Dec 2026, Windows laptop, Groq `openai/gpt-oss-120b`).
+
+| Metric | Result |
+|---|---|
+| Answer accuracy, end to end (LLM routing + cited synthesis) | **88.2%** (30/34) |
+| Evidence hit@5 (gold answer in the top-5 retrieved items) | **94.1%** |
+| LLM intent-routing accuracy | **80.0%** (32/40) |
+| End-to-end answer latency, p50 / p95 | **3.1 s / 4.7 s** |
+| Routing latency, parallel classify + rephrase (p50) | **1.9 s** (3.1 s when run one after another) |
+| Retrieval latency, excluding LLM time, p50 / p95 | **15 / 23 ms** |
+| Extraction throughput | **~3,600 words/s** (whole corpus in ~17 s) |
+| Regression tests | **24** |
+
+The evaluation sets are small and self-written, so treat these numbers as a
+regression signal, not as absolute quality figures.

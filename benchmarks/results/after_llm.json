@@ -4,12 +4,12 @@
   "llm": {
     "routing": {
       "n": 40,
-      "accuracy": 0.825,
+      "accuracy": 0.8,
       "llm_failures": 0
     },
     "end_to_end": {
       "n": 34,
-      "answer_accuracy": 0.5294,
+      "answer_accuracy": 0.8824,
       "evidence_hit_at_5": 0.9412,
       "avg_faithfulness": 0.76,
       "queries_with_retry": 0,
@@ -17,16 +17,20 @@
       "questions_rate_limited": 0,
       "latency_ms_excluding_rate_limited": {
         "n": 34,
-        "p50": 2736,
-        "p95": 4909
+        "p50": 3104,
+        "p95": 4709
       },
       "rows": [
         {
           "q": "Who is the CEO of Apple?",
-          "ms": 3570.0512000003073,
-          "answer_correct": false,
+          "ms": 4285.430899999994,
+          "gold": [
+            "John Ternus"
+          ],
+          "answer": "John Ternus is the current chief executive officer of Apple, having succeeded Tim Cook when Cook stepped down in September 2026 [1]. Apple’s key‑people listing also identifies John Ternus as the company’s CEO [2].",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.696,
+          "faithfulness": 0.714,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -35,10 +39,14 @@
         },
         {
           "q": "Where is Apple headquartered?",
-          "ms": 1966.116499999771,
+          "ms": 1995.8915000000275,
+          "gold": [
+            "Cupertino"
+          ],
+          "answer": "Apple’s corporate headquarters are located at Apple Park in Cupertino, California, a campus that opened in 2017 and replaced the earlier Infinite Loop site as the company’s main headquarters [2]. The Infinite Loop campus, about a mile west of Apple Park, served as Apple’s headquarters from 1997 until Apple Park opened [2].",
           "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.85,
+          "faithfulness": 0.818,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -47,55 +55,12 @@
         },
         {
           "q": "Who co-founded Apple with Steve Jobs?",
-          "ms": 3742.0867999999246,
-          "answer_correct": false,
-          "evidence_hit": true,
-          "faithfulness": 0.867,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "In what year was Apple founded?",
-          "ms": 2306.131600000299,
-          "answer_correct": true,
-          "evidence_hit": true,
-          "faithfulness": 0.905,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "What is the name of Apple's headquarters campus?",
-          "ms": 2249.005099999522,
-          "answer_correct": false,
-          "evidence_hit": true,
-          "faithfulness": 0.895,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "Which company did Apple acquire that brought Steve Jobs back?",
-          "ms": 3079.125899999781,
-          "answer_correct": true,
-          "evidence_hit": true,
-          "faithfulness": 0.733,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "Which Apple computer was introduced in 1984?",
-          "ms": 2035.4353000002448,
+          "ms": 2463.127899999961,
+          "gold": [
+            "Steve Wozniak",
+            "Ronald Wayne"
+          ],
+          "answer": "Steve Jobs co‑founded Apple with Steve Wozniak, and the original partnership also included Ronald Wayne as a third founder [1]. Both Wozniak and Wayne helped launch Apple Computer Company on April 1, 1976 [1].",
           "answer_correct": true,
           "evidence_hit": true,
           "faithfulness": 0.833,
@@ -106,11 +71,80 @@
           "rate_limited": false
         },
         {
-          "q": "Who founded Microsoft?",
-          "ms": 4036.4588000002186,
-          "answer_correct": false,
+          "q": "In what year was Apple founded?",
+          "ms": 1854.1907999999694,
+          "gold": [
+            "1976"
+          ],
+          "answer": "Apple was founded in 1976. The company was incorporated as Apple Computer Company on April 1, 1976 by Steve Jobs, Steve Wozniak and Ronald Wayne [1]. This founding year is also noted in other sources describing Apple’s origin in 1976 [2, 3].",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.727,
+          "faithfulness": 0.8,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "What is the name of Apple's headquarters campus?",
+          "ms": 1819.9891000000434,
+          "gold": [
+            "Apple Park"
+          ],
+          "answer": "Apple’s corporate headquarters are located at the Apple Park campus in Cupertino, California [2]. Apple Park opened in 2017 and replaced the earlier Infinite Loop campus, which had served as the company’s headquarters from 1997 until Apple Park’s opening [1].",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.895,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "Which company did Apple acquire that brought Steve Jobs back?",
+          "ms": 4541.384100000016,
+          "gold": [
+            "NeXT"
+          ],
+          "answer": "Apple acquired NeXT, and that acquisition returned Steve Jobs to the company [5].",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.714,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "Which Apple computer was introduced in 1984?",
+          "ms": 3361.9257999999945,
+          "gold": [
+            "Macintosh"
+          ],
+          "answer": "Apple introduced the Macintosh computer in 1984 [1][2]. It was launched on January 24, 1984 and became the first successful mass‑market personal computer with an integrated graphical user interface and mouse.",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.941,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "Who founded Microsoft?",
+          "ms": 1797.6068000000396,
+          "gold": [
+            "Bill Gates",
+            "Paul Allen"
+          ],
+          "answer": "Microsoft was founded in 1975 by Bill Gates and Paul Allen, who started the company to market BASIC interpreters for the Altair 8800 [3].",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.923,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -119,10 +153,14 @@
         },
         {
           "q": "Who is the CEO of Microsoft?",
-          "ms": 3066.370200000165,
-          "answer_correct": false,
+          "ms": 2133.2936999999674,
+          "gold": [
+            "Satya Nadella"
+          ],
+          "answer": "Satya Nadella is the chief executive officer of Microsoft. He succeeded Steve Ballmer as CEO in February 2014 and continues to lead the company, as noted in recent announcements such as the 2023 lay‑off plan. [1,2]",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.64,
+          "faithfulness": 0.619,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -131,10 +169,14 @@
         },
         {
           "q": "Where is Microsoft headquartered?",
-          "ms": 2711.2461999995503,
+          "ms": 4098.632899999984,
+          "gold": [
+            "Redmond"
+          ],
+          "answer": "Microsoft’s corporate headquarters is the Redmond campus, located in Redmond, Washington [4].",
           "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.9,
+          "faithfulness": 0.875,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -143,7 +185,11 @@
         },
         {
           "q": "In which city was Microsoft founded?",
-          "ms": 3188.162700000248,
+          "ms": 2054.0141999999832,
+          "gold": [
+            "Albuquerque"
+          ],
+          "answer": "Microsoft was founded on April 4, 1975, in Albuquerque, New Mexico, United States【4】. This is the city where Bill Gates and Paul Allen started the company.",
           "answer_correct": true,
           "evidence_hit": true,
           "faithfulness": 0.812,
@@ -155,10 +201,14 @@
         },
         {
           "q": "Which video game company did Microsoft acquire?",
-          "ms": 2759.783100000277,
-          "answer_correct": false,
+          "ms": 2702.062299999966,
+          "gold": [
+            "Activision Blizzard"
+          ],
+          "answer": "Microsoft acquired the American video‑game developer and holding company Activision Blizzard in an all‑cash deal announced on January 18 2022 and completed in 2023 [1]. Earlier, Microsoft also bought the video‑game development studio Mojang, best known for Minecraft, in September 2014 [2]. Both acquisitions expanded Microsoft’s gaming portfolio.",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.962,
+          "faithfulness": 0.879,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -167,10 +217,14 @@
         },
         {
           "q": "Who succeeded Bill Gates as CEO of Microsoft?",
-          "ms": 4394.315100000313,
-          "answer_correct": false,
+          "ms": 2806.799099999921,
+          "gold": [
+            "Steve Ballmer"
+          ],
+          "answer": "Steve Ballmer took over as Microsoft’s chief executive officer after Bill Gates stepped down, assuming the role in 2000 [1].",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.714,
+          "faithfulness": 0.692,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -179,7 +233,11 @@
         },
         {
           "q": "What is Microsoft's cloud computing platform called?",
-          "ms": 1704.5369999996183,
+          "ms": 1888.9670999999453,
+          "gold": [
+            "Azure"
+          ],
+          "answer": "Microsoft’s cloud computing platform is called Azure [2]. It is the primary cloud service that Microsoft offers for enterprise and development workloads, and it has been expanded into specialized offerings such as Azure Government and Azure Sphere [4].",
           "answer_correct": true,
           "evidence_hit": true,
           "faithfulness": 0.722,
@@ -191,10 +249,14 @@
         },
         {
           "q": "Who is the CEO of Nvidia?",
-          "ms": 1866.6180999998687,
-          "answer_correct": false,
+          "ms": 2293.8808999999765,
+          "gold": [
+            "Jensen Huang"
+          ],
+          "answer": "Jensen Huang is the chief executive officer of Nvidia. He was reinstated as president, CEO and director on November 23, 2026 after a brief interim period, and he is listed as the company’s president and CEO in the November 2026 leadership roster【1,4】.",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.87,
+          "faithfulness": 0.826,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -203,10 +265,14 @@
         },
         {
           "q": "Where is Nvidia headquartered?",
-          "ms": 1994.5644999997967,
+          "ms": 3728.129000000081,
+          "gold": [
+            "Santa Clara"
+          ],
+          "answer": "Nvidia’s headquarters are situated near San Tomas Expressway, to the west of its existing headquarters complex [2].",
           "answer_correct": false,
           "evidence_hit": false,
-          "faithfulness": 0.591,
+          "faithfulness": 0.818,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -215,10 +281,14 @@
         },
         {
           "q": "When was Nvidia founded?",
-          "ms": 2615.865400000075,
+          "ms": 1651.0536999999204,
+          "gold": [
+            "1993"
+          ],
+          "answer": "Nvidia was founded in 1993 by Jensen Huang, Chris Malachowsky and Curtis Priem【2】. The company’s origins trace back to a meeting of the three co‑founders at a Denny’s in San Jose in late 1992, but the formal incorporation occurred the following year【2】.",
           "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.72,
+          "faithfulness": 0.692,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -227,10 +297,15 @@
         },
         {
           "q": "Who co-founded Nvidia with Jensen Huang?",
-          "ms": 3100.9205000000293,
-          "answer_correct": false,
+          "ms": 6738.869399999999,
+          "gold": [
+            "Chris Malachowsky",
+            "Curtis Priem"
+          ],
+          "answer": "Nvidia was co‑founded by Jensen Huang together with Chris Malachowsky, who is listed as a co‑founder and Nvidia fellow [3].",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.75,
+          "faithfulness": 0.778,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -239,22 +314,30 @@
         },
         {
           "q": "What is Nvidia's parallel computing platform?",
-          "ms": 1910.4432000003726,
+          "ms": 4241.009400000053,
+          "gold": [
+            "CUDA"
+          ],
+          "answer": "Nvidia’s parallel‑computing platform is called CUDA, a software platform and API that lets its GPUs execute massively parallel programs for a wide range of compute‑intensive applications [1]. CUDA was developed in the early‑to‑mid‑2000s and has become the core technology that attracts developers and drives Nvidia’s dominance in AI and high‑performance computing [1].",
           "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.75,
+          "faithfulness": 0.719,
           "retries": 0,
           "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
+          "intent": "entity_centric",
           "llm_failed": false,
           "rate_limited": false
         },
         {
           "q": "Which networking company did Nvidia acquire?",
-          "ms": 2710.2021000000605,
-          "answer_correct": true,
+          "ms": 3479.66550000001,
+          "gold": [
+            "Mellanox"
+          ],
+          "answer": "Nvidia acquired the networking firm Cumulus Networks in May 2020, and the company was folded into Nvidia’s networking business unit after the deal [1].",
+          "answer_correct": false,
           "evidence_hit": true,
-          "faithfulness": 0.833,
+          "faithfulness": 0.769,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -263,10 +346,14 @@
         },
         {
           "q": "At which restaurant was Nvidia founded?",
-          "ms": 3229.8871999992116,
-          "answer_correct": false,
+          "ms": 3932.381599999985,
+          "gold": [
+            "Denny's"
+          ],
+          "answer": "Nvidia was founded at a Denny’s roadside diner in San Jose, California, where the three co‑founders met and agreed to start the company in late 1992 [3]. The diner served as the informal “office” for the initial founding discussion of Jensen Huang, Chris Malachowsky and Curtis Priem [3].",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.727,
+          "faithfulness": 0.786,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -275,8 +362,110 @@
         },
         {
           "q": "Who founded SpaceX?",
-          "ms": 1817.4589000000196,
+          "ms": 4168.544300000008,
+          "gold": [
+            "Elon Musk"
+          ],
+          "answer": "SpaceX was founded on March 14 2002 by Elon Musk [3]. Elon Musk is identified as the company’s founder and served as its chairman, CEO and CTO at its inception [1,3].",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.812,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "Who is the president of SpaceX?",
+          "ms": 2733.890200000019,
+          "gold": [
+            "Gwynne Shotwell"
+          ],
+          "answer": "Gwynne Shotwell serves as the president (and chief operating officer) of SpaceX【3】. Her role is confirmed by the company’s own facilities description, which notes that “Company president and chief operating officer Gwynne Shotwell maintains an office at the site”【2】.",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.7,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "Where is SpaceX headquartered?",
+          "ms": 2387.79640000007,
+          "gold": [
+            "Starbase",
+            "Hawthorne"
+          ],
+          "answer": "SpaceX’s headquarters were located at its Hawthorne, California facility until 2024. In 2024 Elon Musk announced that the company would relocate its headquarters to Starbase, Texas, where its launch site at Boca Chica is based【4】.",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.857,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "What is SpaceX's satellite internet constellation?",
+          "ms": 4252.439500000037,
+          "gold": [
+            "Starlink"
+          ],
+          "answer": "SpaceX’s satellite‑internet constellation is called **Starlink**, a network of thousands of cross‑linked communications satellites placed in low‑Earth orbit at roughly 550 km altitude [1].  The constellation is operated by SpaceX’s Connectivity segment and provides high‑speed broadband internet service to consumer, enterprise, aviation, maritime and government users [2].  Development began in 2015, with the first operational batch of 60 satellites launched in May 2019 and service testing starting in late 2020 [1].",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.766,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "entity_centric",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "What engine powers the Falcon 9?",
+          "ms": 3126.850300000001,
+          "gold": [
+            "Merlin"
+          ],
+          "answer": "The Falcon 9’s first and second stages are both powered by SpaceX’s Merlin family of liquid‑oxygen/kerosene engines, with the upgraded Merlin 1D (and its vacuum‑optimized variant) providing thrust for the vehicle’s flights【1】. Merlin engines were originally used on Falcon 1 and now power both stages of Falcon 9 and Falcon Heavy【2】.",
+          "answer_correct": true,
+          "evidence_hit": true,
+          "faithfulness": 0.714,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "Who founded Tesla?",
+          "ms": 4326.140699999996,
+          "gold": [
+            "Martin Eberhard",
+            "Marc Tarpenning"
+          ],
+          "answer": "The provided evidence does not contain any information about who founded Tesla.",
           "answer_correct": false,
+          "evidence_hit": false,
+          "faithfulness": 0.143,
+          "retries": 0,
+          "strategy": "hybrid_fusion",
+          "intent": "single_fact_lookup",
+          "llm_failed": false,
+          "rate_limited": false
+        },
+        {
+          "q": "Where is Tesla headquartered?",
+          "ms": 3081.7239000000427,
+          "gold": [
+            "Austin"
+          ],
+          "answer": "Tesla’s legal headquarters were moved from Palo Alto to its Gigafactory Texas site in Austin, Texas, on December 1 2021 [2]. The company still retains its former Palo Alto office, but the official headquarters location is now Austin, Texas [2].",
+          "answer_correct": true,
           "evidence_hit": true,
           "faithfulness": 0.789,
           "retries": 0,
@@ -286,83 +475,15 @@
           "rate_limited": false
         },
         {
-          "q": "Who is the president of SpaceX?",
-          "ms": 5863.972000000103,
-          "answer_correct": false,
-          "evidence_hit": true,
-          "faithfulness": 0.682,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "Where is SpaceX headquartered?",
-          "ms": 2244.057800000519,
-          "answer_correct": true,
-          "evidence_hit": true,
-          "faithfulness": 0.9,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "What is SpaceX's satellite internet constellation?",
-          "ms": 1937.8506999992169,
-          "answer_correct": true,
-          "evidence_hit": true,
-          "faithfulness": 0.767,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "entity_centric",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "What engine powers the Falcon 9?",
-          "ms": 3085.554299999785,
-          "answer_correct": true,
-          "evidence_hit": true,
-          "faithfulness": 0.8,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "Who founded Tesla?",
-          "ms": 2551.183999999921,
-          "answer_correct": false,
-          "evidence_hit": false,
-          "faithfulness": 0.125,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
-          "q": "Where is Tesla headquartered?",
-          "ms": 8367.637000000286,
-          "answer_correct": true,
-          "evidence_hit": true,
-          "faithfulness": 0.696,
-          "retries": 0,
-          "strategy": "hybrid_fusion",
-          "intent": "single_fact_lookup",
-          "llm_failed": false,
-          "rate_limited": false
-        },
-        {
           "q": "When was Tesla founded?",
-          "ms": 3086.3721999994596,
+          "ms": 2536.1490999999887,
+          "gold": [
+            "2003"
+          ],
+          "answer": "Tesla was founded in San Carlos, California in 2003 [3]. The company opened its first production facility at a former Chevrolet dealership in Menlo Park, California in 2008 [3].",
           "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.75,
+          "faithfulness": 1.0,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -371,10 +492,14 @@
         },
         {
           "q": "Which solar company did Tesla acquire?",
-          "ms": 1984.8997999997664,
+          "ms": 3330.9944999999743,
+          "gold": [
+            "SolarCity"
+          ],
+          "answer": "Tesla acquired the solar‑energy firm SolarCity in 2016. The purchase was an all‑stock deal worth about $2.6 billion and led to the creation of Tesla Energy by merging SolarCity with Tesla’s battery‑storage division【2】. This acquisition is also noted as the basis for Tesla’s solar‑panel and Solar Roof products【1】.",
           "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.733,
+          "faithfulness": 0.714,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -383,7 +508,11 @@
         },
         {
           "q": "What was Tesla's first car?",
-          "ms": 4062.3567000002367,
+          "ms": 3129.2382999999973,
+          "gold": [
+            "Roadster"
+          ],
+          "answer": "Tesla’s first production vehicle was the Tesla Roadster, the company’s initial highway‑legal serial‑production electric car that used lithium‑ion battery cells and could travel more than 200 miles per charge【2】. Production of the Roadster continued until it was ceased in January 2012, after which Tesla began producing its second model, the Model S, in June 2012【1】.",
           "answer_correct": true,
           "evidence_hit": true,
           "faithfulness": 0.906,
@@ -395,10 +524,14 @@
         },
         {
           "q": "Who is the CEO of Tesla?",
-          "ms": 1879.982800000107,
-          "answer_correct": false,
+          "ms": 2135.926399999903,
+          "gold": [
+            "Elon Musk"
+          ],
+          "answer": "Elon Musk is the chief executive officer of Tesla Inc. [2,5]",
+          "answer_correct": true,
           "evidence_hit": true,
-          "faithfulness": 0.778,
+          "faithfulness": 1.0,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "single_fact_lookup",
@@ -407,10 +540,14 @@
         },
         {
           "q": "Who is the CEO of the company that acquired Mellanox?",
-          "ms": 4374.02530000054,
+          "ms": 5019.100600000002,
+          "gold": [
+            "Jensen Huang"
+          ],
+          "answer": "The provided evidence does not contain any information about the acquisition of Mellanox or the CEO of the company that acquired it.",
           "answer_correct": false,
           "evidence_hit": true,
-          "faithfulness": 0.778,
+          "faithfulness": 0.2,
           "retries": 0,
           "strategy": "hybrid_fusion",
           "intent": "multi_hop_relational",
@@ -419,7 +556,11 @@
         },
         {
           "q": "Where is the company that acquired LinkedIn headquartered?",
-          "ms": 3433.578899999702,
+          "ms": 3332.0677000000387,
+          "gold": [
+            "Redmond"
+          ],
+          "answer": "Microsoft, the company that acquired LinkedIn, is headquartered at its Redmond campus in Redmond, Washington [4].",
           "answer_correct": true,
           "evidence_hit": true,
           "faithfulness": 0.625,
@@ -433,10 +574,10 @@
     },
     "route_latency": {
       "n": 8,
-      "parallel_p50_ms": 2583,
-      "sequential_p50_ms": 3220
+      "parallel_p50_ms": 1863,
+      "sequential_p50_ms": 3126
     },
     "llm_failure_messages": [],
-    "sdk_retries": 2
+    "sdk_retries": 0
   }
 }

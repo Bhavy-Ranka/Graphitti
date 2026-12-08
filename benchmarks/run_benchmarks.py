@@ -307,7 +307,8 @@ def bench_llm(pages, triples, delay_s: float, n_route_latency: int):
         "queries_with_retry": sum(1 for r in rows if r["retries"]),
         "questions_with_llm_failure": sum(r["llm_failed"] for r in rows),
         "questions_rate_limited": sum(r["rate_limited"] for r in rows),
-        "latency_ms_excluding_rate_limited": {"n": len(clean), "p50": round(pct(clean, 50)), "p95": round(pct(clean, 95))},
+        "latency_ms_excluding_rate_limited": {"n": len(clean), "p50": round(pct(clean, 50)) if clean else None,
+                                              "p95": round(pct(clean, 95)) if clean else None},
         "rows": rows,
     }
     print(f"[llm/e2e] answer accuracy {e2e['answer_accuracy']:.1%}, evidence hit@5 {e2e['evidence_hit_at_5']:.1%}, "
